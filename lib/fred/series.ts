@@ -57,6 +57,19 @@ export class RateSeries {
     const targetDate = shiftMonths(baseDate, -monthsAgo);
     return this.valueAt(targetDate);
   }
+
+  /**
+   * [start, endExclusive) 구간의 값들을 반환한다. 구간 시작 시점에 정확히 일치하는
+   * 관측치가 없어도 forward-fill된 시작 시점의 값을 포함해, 구간 전체 동안 유지된
+   * 금리 수준이 min/max 계산에서 누락되지 않도록 한다.
+   */
+  valuesInRange(start: string, endExclusive?: string): number[] {
+    const startValue = this.valueAt(start);
+    const within = this.points
+      .filter((p) => p.date >= start && (endExclusive === undefined || p.date < endExclusive))
+      .map((p) => p.value);
+    return [startValue, ...within];
+  }
 }
 
 function shiftMonths(dateStr: string, months: number): string {
