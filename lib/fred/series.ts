@@ -1,0 +1,69 @@
+import type { FredObservation, RatePoint } from "./types";
+
+/**
+ * FRED observations 배열을 파싱한다.
+ * "." (결측치 표기)는 제외하고, 나머지는 날짜 오름차순으로 정렬해 반환한다.
+ */
+export function parseObservations(observations: FredObservation[]): RatePoint[] {
+  return observations
+    .filter((obs) => obs.value !== ".")
+    .map((obs) => ({ date: obs.date, value: Number(obs.value) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export class RateSeries {
+  private readonly points: RatePoint[];
+
+  constructor(points: RatePoint[]) {
+    this.points = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  static fromObservations(observations: FredObservation[]): RateSeries {
+    return new RateSeries(parseObservations(observations));
+  }
+
+  get all(): RatePoint[] {
+    return this.points;
+  }
+
+  latest(): RatePoint {
+    if (this.points.length === 0) {
+      throw new Error("RateSeries가 비어 있습니다.");
+    }
+    return this.points[this.points.length - 1];
+  }
+
+  /**
+   * 주어진 날짜(YYYY-MM-DD) 이하 중 가장 최근 값을 반환한다.
+   * 주말·공휴일처럼 해당 날짜에 직접적인 관측치가 없으면 직전 영업일 값으로 forward-fill된다.
+   */
+  valueAt(date: string): number {
+    let result: RatePoint | null = null;
+    for (const point of this.points) {
+      if (point.date > date) break;
+      result = point;
+    }
+    if (!result) {
+      throw new Error(`${date} 이전에 사용 가능한 데이터가 없습니다.`);
+    }
+    return result.value;
+  }
+
+  /**
+   * asOfDate(기본값: 최신 관측일) 기준 monthsAgo개월 전 시점의 값을 forward-fill 규칙으로 조회한다.
+   */
+  valueAtMonthsAgo(monthsAgo: number, asOfDate?: string): number {
+    const baseDate = asOfDate ?? this.latest().date;
+    const targetDate = shiftMonths(baseDate, -monthsAgo);
+    return this.valueAt(targetDate);
+  }
+}
+
+function shiftMonths(dateStr: string, months: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1 + months, d));
+  const yyyy = date.getUTCFullYear();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
