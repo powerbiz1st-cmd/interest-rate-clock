@@ -31,3 +31,30 @@ describe("RateSeries.valueAt", () => {
     expect(series.valueAt("2024-01-08")).toBe(5.35); // 월
   });
 });
+
+describe("RateSeries.toYoY", () => {
+  // FRED의 CPILFESL은 YoY %가 아니라 지수(index) 값이므로 12개월 전 대비 변화율을
+  // 직접 계산해야 한다 (실제 FRED 응답으로 검증된 버그 수정, PROGRESS.md 참조).
+  it("지수 시리즈를 12개월 전 대비 변화율(%) 시리즈로 변환한다", () => {
+    const index = new RateSeries([
+      { date: "2023-01-01", value: 300 },
+      { date: "2024-01-01", value: 315 }, // 300 대비 +5%
+    ]);
+
+    const yoy = index.toYoY();
+
+    expect(yoy.all).toEqual([{ date: "2024-01-01", value: 5 }]);
+  });
+
+  it("12개월 전 데이터가 없는 초반 구간은 결과에서 제외된다", () => {
+    const index = new RateSeries([
+      { date: "2023-06-01", value: 300 },
+      { date: "2023-12-01", value: 305 },
+      { date: "2024-06-01", value: 306 },
+    ]);
+
+    const yoy = index.toYoY();
+
+    expect(yoy.all.map((p) => p.date)).toEqual(["2024-06-01"]);
+  });
+});

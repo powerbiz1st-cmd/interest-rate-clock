@@ -70,6 +70,25 @@ export class RateSeries {
       .map((p) => p.value);
     return [startValue, ...within];
   }
+
+  /**
+   * 이 시리즈를 원본 지수(index) 값으로 간주해, 각 시점의 "12개월 전 대비 변화율(%)"
+   * 시계열로 변환한다. FRED의 CPILFESL(근원 CPI)은 YoY %가 아니라 지수 값 자체이므로
+   * (SPEC.md 3절이 "CPILFESL"을 바로 "근원 CPI (YoY)"라고 표기한 것은 부정확함 — 실제
+   * FRED 응답으로 검증), 이 메서드로 직접 YoY를 계산해야 한다.
+   * 12개월 전 데이터가 없는 초반 구간은 결과에서 제외된다.
+   */
+  toYoY(): RateSeries {
+    const yoyPoints: RatePoint[] = [];
+    for (const point of this.points) {
+      const yearAgoDate = shiftMonths(point.date, -12);
+      if (yearAgoDate < this.points[0].date) continue;
+      const baseValue = this.valueAt(yearAgoDate);
+      if (baseValue === 0) continue;
+      yoyPoints.push({ date: point.date, value: ((point.value - baseValue) / baseValue) * 100 });
+    }
+    return new RateSeries(yoyPoints);
+  }
 }
 
 function shiftMonths(dateStr: string, months: number): string {

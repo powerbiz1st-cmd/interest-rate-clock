@@ -11,12 +11,12 @@ export interface LevelScoreResult {
 }
 
 /**
- * SPEC.md 4.2절: 완결 사이클 3~4개의 "peak ~ 다음 peak"(확장기+수축기 전체) 구간에서
+ * SPEC.md 4.2절: 완결 사이클의 "peak ~ 다음 peak"(확장기+수축기 전체) 구간에서
  * 정책금리 최고/최저값을 산출한다. 가장 최근 완결 사이클은 다음 peak이 아직 없으므로
  * peak~trough 구간만 사용한다 (그 이후 구간은 미완결 사이클 로직이 별도로 반영).
  *
- * 이 구간 정의와, 완결 사이클을 몇 개(최근 3~4개) 포함할지는 SPEC.md에 명시돼 있지
- * 않아 사용자 확인을 거쳐 확정했다 (PROGRESS.md 가정 및 결정 로그 참조).
+ * 이 구간 정의는 SPEC.md에 명시돼 있지 않아 사용자 확인을 거쳐 확정했다
+ * (PROGRESS.md 가정 및 결정 로그 참조).
  */
 export function getRateMinMax(series: RateSeries, cycles: CompletedCycle[]): { min: number; max: number } {
   if (cycles.length === 0) {
@@ -44,14 +44,22 @@ export function getRateValuesSince(series: RateSeries, sinceYearMonth: string): 
  * 사이클 값이 그 범위를 벗어나는 극단값일 때만 범위를 확장한다.
  * final_range_max === final_range_min인 경우(사이클 데이터가 1개뿐일 때) 0 나누기
  * 방지를 위해 50으로 고정하고 rangeCollapsed=true를 반환한다 (호출 측에서 경고 로그).
+ *
+ * RECENT_CYCLES_COUNT=3(SPEC.md의 "3~4개" 중 하한): 실제 FRED USREC은 1854년까지
+ * 거슬러 올라가므로 단순히 "최근 4개"를 취하면 1990-91 사이클(정책금리 8%대)이
+ * 포함되어, 사용자와 논의해 확정한 9.3절 테스트 기대치(2023-08 DFF≈5.33 → 90~100점)와
+ * 어긋난다는 것을 실FRED 데이터로 검증 중 발견했다. 3으로 고정해 항상 2000년 이후
+ * 완결 사이클만 사용한다 (PROGRESS.md 가정 및 결정 로그 참조).
  */
+const RECENT_CYCLES_COUNT = 3;
+
 export function computeLevelScore(
   series: RateSeries,
   completedCycles: CompletedCycle[],
   incompleteCycle: IncompleteCycle | null,
   asOfDate: string,
 ): LevelScoreResult {
-  const recentCompleted = lastNCycles(completedCycles, 4);
+  const recentCompleted = lastNCycles(completedCycles, RECENT_CYCLES_COUNT);
   const completedRange = getRateMinMax(series, recentCompleted);
 
   const incompleteValues = incompleteCycle ? getRateValuesSince(series, incompleteCycle.peak) : [];

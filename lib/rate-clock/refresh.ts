@@ -33,7 +33,8 @@ export async function refreshRateClock(): Promise<RefreshResult> {
     const dff = new RateSeries(dffPoints);
     const dfedtarl = new RateSeries(dfedtarlPoints);
     const dfedtaru = new RateSeries(dfedtaruPoints);
-    const cpi = new RateSeries(cpiPoints);
+    // CPILFESL은 YoY %가 아니라 지수 값이므로 직접 12개월 전 대비 변화율로 변환한다.
+    const cpi = new RateSeries(cpiPoints).toYoY();
     const asOfDate = dff.latest().date;
 
     const result = computeRateClockResult({
