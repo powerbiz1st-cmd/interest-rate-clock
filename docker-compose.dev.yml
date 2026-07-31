@@ -1,0 +1,25 @@
+# 개발 전용 컨테이너 (로컬 Node 설치 없이 개발하기 위한 구성)
+# 단계 4에서 만들 운영용 docker-compose.yml(app+redis+caddy)과는 별개 파일이다.
+# 사용법:
+#   1회성 명령 실행: docker compose -f docker-compose.dev.yml run --rm dev <command>
+#   개발 서버 기동:   docker compose -f docker-compose.dev.yml up
+services:
+  dev:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - next_cache:/app/.next
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - WATCHPACK_POLLING=true
+    command: sh -c "npm run dev"
+    tty: true
+    stdin_open: true
+
+volumes:
+  node_modules:
+  next_cache:
