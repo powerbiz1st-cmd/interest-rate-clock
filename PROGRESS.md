@@ -1,20 +1,20 @@
 # 금리시계 프로젝트 진행 상황
 
-마지막 갱신: 2026-07-31 (단계 1 완료)
+마지막 갱신: 2026-07-31 (단계 2 완료)
 
 ## 진행 단계 체크리스트
 
 - [x] 단계 0 — 프로젝트 스캐폴딩
 - [x] 단계 1 — 데이터 계층 + 유닛테스트 (TDD)
-- [ ] 단계 2 — API 라우트 + Redis 캐시
+- [x] 단계 2 — API 라우트 + Redis 캐시
 - [ ] 단계 3 — 프론트엔드 UI
 - [ ] 단계 4 — Docker 통합 + 배포 준비
 - [ ] 단계 5 — 최종 점검
 
 ## FRED API 키 상태
 
-- [x] 아직 발급 전
-- [ ] 발급 완료, `.env`에 반영됨 (키 값 자체는 여기 적지 말 것)
+- [x] 발급 완료 (사용자가 이미 발급받음)
+- [ ] `.env`에 반영됨 — 사용자가 아직 `.env`에 실제 키 값을 넣지 않음 ("키 넣었어" 확인 대기 중). `.env`는 `.env.example`을 복사해 이미 생성해두었고 `REFRESH_ADMIN_TOKEN`은 임시로 채워둠 (키 값 자체는 여기 적지 않음)
 
 ## 가정 및 결정 로그
 
@@ -41,23 +41,49 @@
 - `lib/fred/client.ts`에 `DFF`/`DFEDTARU`/`DFEDTARL`/`USREC`/`CPILFESL` fetch 함수 작성. `FRED_API_KEY` 미설정 시 명확한 에러를 던지도록 구현.
 - 실제 네트워크 호출(FRED_API_KEY 필요)은 아직 검증하지 않음 — `vi.stubGlobal("fetch", ...)`로 모킹해 URL 구성/파싱 로직만 테스트함. **FRED API 키 발급 후 실제 호출 검증 필요** (CLAUDE.md 2절).
 
+### 단계 2
+- **6절 데이터 모델과 다른 절 사이의 표현 불일치 정리**:
+  - `disclaimer` 필드는 6절 예시의 축약 문구 대신 1.2절에 명시된 **전체** 면책 문구를 그대로 사용 (`lib/rate-clock/model.ts`의 `DISCLAIMER_TEXT`). 1.2절이 "핵심 원칙 — 절대 변경 금지"로 못박은 조항이라 축약판을 쓰면 원칙 위반 소지가 있다고 판단.
+  - `direction.speedLabel`은 6절 예시가 영어("moderate")로 되어 있지만, 4.4절 실제 정의와 5.4절(알림 문구), 서비스 언어(한국어 단일, 5.4절)에 맞춰 한국어값("빠르게"/"완만하게")을 그대로 API 응답에 사용. 6절 예시는 도식적 placeholder로 판단.
+- **캐시가 비어있을 때(`/api/refresh`를 아직 한 번도 실행하지 않은 최초 상태) 응답**: SPEC.md에 명시 없어 `503 { error: "..." }`로 처리 (완전히 준비 안 된 상태이므로 200에 빈 데이터를 주기보다 명확한 오류가 낫다고 판단).
+- **`/api/rate-clock/history`의 `range` 기본값**: SPEC.md 7절이 쿼리파라미터 존재만 언급하고 기본값을 정하지 않아, 파라미터 생략 시 `cycle`(가장 가벼운 최신 사이클 범위)을 기본으로 사용.
+- **`/api/refresh` 실패 시 HTTP 상태 코드**: SPEC.md가 명시하지 않아, 갱신 자체가 실패한 경우(FRED 오류 등) `502 Bad Gateway`로 응답해 호출자(스케줄러/관리자)가 실패를 구분할 수 있게 함. 성공 시 200.
+- **레벨 스코어의 `get_rate_min_max`와 별개로, 5.3절 차트용 "침체 구간(recessionPeriods)"은 4.1절의 peak(침체 시작 직전 달) 정의가 아니라 USREC=1인 실제 구간 자체**(예: 2001-03~2001-11)를 사용. 4.1절 peak/trough는 사이클 경계용 개념이고, 차트 음영은 "실제 침체였던 기간"을 보여줘야 자연스럽다고 판단 (`lib/rate-clock/recessionPeriods.ts`).
+- **"전체" 기간 다운샘플링**: 10.5/5.3절이 "일별→주별 평균"을 예시로 들어, ISO 주(월요일 시작) 단위 평균으로 구현. `cycle`/`10y` 범위는 다운샘플링하지 않음 (데이터量이 상대적으로 적어 클라이언트 성능 문제가 적다고 판단).
+- **Rate limit 구현 방식**: SPEC.md 11절이 "IP 기준 분당 60회"라고만 명시해, 단일 서버(Docker Compose) 전제에 맞춰 프로세스 메모리 기반 고정 윈도우로 구현 (`lib/http/rateLimit.ts`). 다중 인스턴스로 수평 확장 시(8.5절 K8s 전환 등) Redis 기반으로 교체 필요 — 알려진 이슈에 기록.
+- **Redis 캐시 구조**: `rate-clock:latest` 1개 키 + `rate-clock:history:{cycle|10y|all}` 3개 키로 단순 저장. SPEC.md에 키 네이밍 규정이 없어 직접 정함.
+- **개발용 `docker-compose.dev.yml`에 `redis` 서비스 추가**: 단계 4 운영용 compose와 별개로, 로컬 개발 중 즉시 Redis에 연결해 API를 검증할 수 있도록 개발 컨테이너에도 Redis를 포함 (외부 포트 미노출, `app` 컨테이너와 동일하게 내부 네트워크만 사용 — 11절 요구사항 그대로 적용).
+
+### 실제 검증 결과 (curl)
+`.env`에 `REFRESH_ADMIN_TOKEN`만 임시로 채우고(실제 FRED 키는 아직 placeholder) 전체 스택을 기동해 확인:
+- `GET /api/health` (갱신 전) → `503 {status:"unhealthy", redis:"connected", isFresh:false}` ✓
+- `GET /api/rate-clock` (갱신 전) → `503 {error:"데이터가 아직 준비되지 않았습니다..."}` ✓
+- `GET /api/rate-clock/history?range=invalid` → `400 {error:"range는 cycle, 10y, all 중..."}` ✓
+- `POST /api/refresh` (토큰 없음) → `401 {error:"unauthorized"}` ✓
+- `POST /api/refresh` (틀린 토큰) → `401` ✓
+- `POST /api/refresh` (올바른 토큰, placeholder FRED 키) → FRED 서버가 실제로 `400 Bad Request` 응답 → 재시도 3회(1s/4s/16s) 후 `502 {success:false,error:"FRED API 요청 실패..."}` ✓ (재시도/백오프/에러 전파 전체 경로 실동작 확인)
+
+**실제 FRED 키로 성공 케이스(200 + 정상 데이터 캐싱)는 아직 미검증 — 사용자가 `.env`에 실제 키를 넣은 뒤 재확인 필요.**
+
 ## 확인 필요 항목 (사용자 응답 대기)
 
 (현재 없음 — 위 레벨 스코어 관련 질문은 사용자 확인 후 해결되어 "가정 및 결정 로그"로 이동함)
 
 ## 테스트 결과 요약
 
-- 2026-07-31 (단계 1 완료): `npm run test:coverage` 기준 7개 파일 / 19개 테스트 전체 통과
-  - `tests/fred/series.test.ts` (2) — 9.6절 결측치 처리
-  - `tests/fred/client.test.ts` (3) — FRED 클라이언트 (키 누락 에러, 응답 파싱, USREC 변환; 네트워크 모킹)
-  - `tests/rate-clock/cycles.test.ts` (1) — 9.2절 사이클 경계
-  - `tests/rate-clock/direction.test.ts` (3) — 9.4절 방향 벡터
-  - `tests/rate-clock/cpi.test.ts` (3) — 9.5절 CPI 보조 신호
-  - `tests/rate-clock/summary.test.ts` (4) — 4.6절 텍스트 요약 + 1.2절 예측 금지 문구 검증
-  - `tests/rate-clock/levelScore.test.ts` (3) — 9.3절 레벨 스코어 (0점대/90~100점대/0나누기 방어)
-- 커버리지(전체): Statements 91.66% / Branch 83.33% / Functions 87.8% / Lines 91.11% (`lib/` 기준, v8 provider)
+- 2026-07-31 (단계 2 완료): `npm run test:coverage` 기준 **12개 파일 / 32개 테스트 전체 통과**
+  - 단계 1 테스트(19개) 전체 유지 + 신규:
+  - `tests/rate-clock/compute.test.ts` (1) — 6절 데이터 모델 조합 산출
+  - `tests/rate-clock/history.test.ts` (3) — 5.3/7절 range별 차트 데이터, 다운샘플링
+  - `tests/fred/retry.test.ts` (3) — 10.2절 재시도/백오프
+  - `tests/http/auth.test.ts` (4) — 11절 관리자 토큰 인증
+  - `tests/http/rateLimit.test.ts` (2) — 11절 IP rate limit
+  - `lib/redis/*`, `lib/rate-clock/refresh.ts`(오케스트레이션)는 실제 Redis/FRED 연동이 필요해 유닛테스트 대신 curl 통합 확인으로 검증 (아래 참조)
 
 ## 알려진 이슈 / TODO
 
 - `npm audit`에서 high severity 취약점 12건 보고됨 (create-next-app 기본 의존성 기준). MVP 진행에 즉시 영향은 없으나 단계 5 보안 점검 시 재확인 필요.
 - 단계 1의 모든 DFF/CPI 목데이터(특히 2024년 하반기 이후)는 FRED API 키 발급 후 실데이터로 재검증 필요.
+- 실제 FRED 키로 `/api/refresh` 성공 케이스(200 응답 + 정상 데이터 캐싱) 미검증 — `.env`에 실제 키 반영 후 재확인 필요.
+- Rate limit이 프로세스 메모리 기반이라 다중 인스턴스 환경(향후 K8s 등 수평 확장 시)에서는 인스턴스별로 따로 카운트됨 — Redis 기반으로 교체 필요할 수 있음 (MVP 단일 서버 범위에서는 문제 없음).
+- node-cron 기반 "매일 1회 자동 갱신" 스케줄러는 아직 구현 안 함 — CLAUDE.md 단계별 계획에 명시적으로 배정된 단계가 없어, Docker/배포 설정과 함께 다루는 게 자연스럽다고 판단해 단계 4로 미룸 (수동 트리거 `/api/refresh`는 단계 2에서 완료).

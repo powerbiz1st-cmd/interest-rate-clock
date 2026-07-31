@@ -16,10 +16,28 @@ services:
     environment:
       - NODE_ENV=development
       - WATCHPACK_POLLING=true
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      redis:
+        condition: service_healthy
     command: sh -c "npm run dev"
     tty: true
     stdin_open: true
 
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   node_modules:
   next_cache:
+  redis-data:
