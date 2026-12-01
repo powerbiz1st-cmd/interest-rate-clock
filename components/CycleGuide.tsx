@@ -8,6 +8,9 @@ import {
   zoneForAngle,
   type AssetKey,
 } from "@/lib/rate-clock/cycleZones";
+import type { AssetStat, AssetStats } from "@/lib/rate-clock/assetStats";
+
+const fmtPct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
 import type { CyclePathPoint, CycleSignal } from "@/lib/rate-clock/cyclePath";
 
 interface Props {
@@ -16,13 +19,17 @@ interface Props {
   signals: CycleSignal[];
   /** 마지막 점이 실제 "지금"이면 true, 과거 사이클·되감기 중이면 false */
   live?: boolean;
+  /** 과거 구간별 실제 자산 성과 (미국 자료). 없으면 이론만 보여준다. */
+  assetStats?: AssetStats;
+  /** 자산 성과가 다른 나라 자료일 때 붙이는 안내 */
+  assetStatsNote?: string;
 }
 
 const ym = (d: string) => d.replace("-", ".");
 const assetLabel = (k: AssetKey) => ASSETS.find((a) => a.key === k)?.label ?? k;
 
 /** 사이클 위치 안내: 지금 가까운 구간, 지나온 구간들, 역행 신호, A~F 전체 구간 설명 */
-export function CycleGuide({ path, signals, live = true }: Props) {
+export function CycleGuide({ path, signals, live = true, assetStats, assetStatsNote }: Props) {
   const now = path[path.length - 1];
   const zone = zoneForAngle(now?.angle ?? 270);
   const next = nextZone(zone);
@@ -30,6 +37,11 @@ export function CycleGuide({ path, signals, live = true }: Props) {
   const holding = now?.held;
   const guide = ASSET_GUIDE[zone.key];
   const nextGuide = ASSET_GUIDE[next.key];
+  const stats = assetStats?.zones[zone.key];
+  const ranked = stats
+    ? (Object.entries(stats).filter(([, v]) => v) as [AssetKey, AssetStat][]).sort((a, b) => b[1].annual - a[1].annual)
+    : [];
+  const theoryRank = ranked.findIndex(([k]) => k === guide.flowTo) + 1;
 
   return (
     <div className="guide">
@@ -62,9 +74,10 @@ export function CycleGuide({ path, signals, live = true }: Props) {
         <div className="flow" style={{ ["--z" as string]: zone.color }}>
           <div className="flow-row">
             <span className="flow-chip out">{assetLabel(guide.flowFrom)}</span>
-            <span className="flow-arrow" aria-label="에서">
+            <span className="flow-arrow" aria-hidden="true">
               <i />
             </span>
+            <span className="sr-only">에서</span>
             <span className="flow-chip in">{assetLabel(guide.flowTo)}</span>
             <span className="muted small">자금 이동</span>
           </div>
@@ -78,10 +91,26 @@ export function CycleGuide({ path, signals, live = true }: Props) {
                 <span className="asset-name">{a.label}</span>
                 <span className={`stance ${g.stance}`}>{STANCE_LABEL[g.stance]}</span>
                 <span className="asset-note">{g.note}</span>
+                {stats?.[a.key] && (
+                  <span className={`asset-past${assetStats?.best[zone.key] === a.key ? " best" : ""}`}>
+                    과거 이 구간 연 {fmtPct(stats[a.key]!.annual)}
+                    <span className="muted"> · {stats[a.key]!.months}개월 · 상승 {stats[a.key]!.winRate}%</span>
+                  </span>
+                )}
               </li>
             );
           })}
         </ul>
+        {stats && theoryRank > 0 && (
+          <div className={`verify ${theoryRank === 1 ? "ok" : theoryRank <= 2 ? "mid" : "bad"}`}>
+            <b>실제 검증</b>{" "}
+            {assetStats!.from.replace("-", ".")}~{assetStats!.to.replace("-", ".")} 미국 자료로 보면, 이 구간에서 이론상 자금이 들어가는{" "}
+            <b>{assetLabel(guide.flowTo)}</b>의 성과는 4개 자산 중 <b>{theoryRank}위</b>였어요
+            {theoryRank === 1 ? " — 이론과 일치해요." : ` — 실제로는 ${assetLabel(ranked[0][0])}이(가) 가장 좋았어요.`}
+            <span className="muted small"> 주식은 나스닥, 채권은 10년 국채 금리로 추정, 부동산은 케이스-실러, 예금은 3개월 국채 금리예요. 배당·세금 제외, 과거 성과가 미래를 보장하지 않아요.</span>
+            {assetStatsNote && <span className="muted small"> {assetStatsNote}</span>}
+          </div>
+        )}
         <p className="muted small" style={{ marginTop: 8 }}>
           이론상 순서: 예금 → 채권 → 부동산 → 주식 → 예금. 다음 구간({next.from}→{next.to})에서는{" "}
           <b>

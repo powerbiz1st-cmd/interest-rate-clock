@@ -12,7 +12,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useRateClock, useRateClockCycles, useRateClockHistory } from "@/lib/client/useRateClock";
+import { useAssetStats, useRateClock, useRateClockCycles, useRateClockHistory } from "@/lib/client/useRateClock";
+import type { AssetStats } from "@/lib/rate-clock/assetStats";
 import { buildViewRecords, indexByMonth, zoneSpans } from "@/lib/client/cycleRecords";
 import { CYCLE_ZONES, zoneForAngle } from "@/lib/rate-clock/cycleZones";
 import type { HistoryRange } from "@/lib/rate-clock/history";
@@ -42,6 +43,7 @@ export default function ChartPage() {
   const { data, error, loading } = useRateClockHistory(range);
   const { data: clock } = useRateClock();
   const { data: hist } = useRateClockCycles();
+  const { data: assetStats } = useAssetStats();
 
   const merged =
     data &&
@@ -195,7 +197,7 @@ export default function ChartPage() {
         )}
       </section>
 
-      <PickedPanel picked={picked} byMonth={byMonth} merged={merged ?? []} onClear={() => setPicked(null)} />
+      <PickedPanel picked={picked} byMonth={byMonth} merged={merged ?? []} assetStats={assetStats ?? undefined} onClear={() => setPicked(null)} />
     </>
   );
 }
@@ -204,8 +206,10 @@ function PickedPanel({
   picked,
   byMonth,
   merged,
+  assetStats,
   onClear,
 }: {
+  assetStats?: AssetStats;
   picked: string | null;
   byMonth: ReturnType<typeof indexByMonth>;
   merged: { date: string; policyRate: number | null }[];
@@ -288,7 +292,7 @@ function PickedPanel({
             </div>
           </div>
         </div>
-        <CycleGuide path={shown} signals={signals} live={isNow} />
+        <CycleGuide path={shown} signals={signals} live={isNow} assetStats={assetStats} />
       </div>
     </section>
   );

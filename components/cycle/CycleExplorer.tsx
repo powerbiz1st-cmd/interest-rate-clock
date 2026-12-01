@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import type { CachedRateClockResult } from "@/lib/rate-clock/model";
 import { zoneForAngle } from "@/lib/rate-clock/cycleZones";
-import { useRateClockCycles } from "@/lib/client/useRateClock";
+import { useAssetStats, useRateClockCycles } from "@/lib/client/useRateClock";
+import type { AssetStats } from "@/lib/rate-clock/assetStats";
 import { CycleDial } from "./CycleDial";
 import { CycleGuide } from "@/components/CycleGuide";
 import { buildViewRecords, type ViewRecord } from "@/lib/client/cycleRecords";
@@ -11,11 +12,32 @@ import { buildViewRecords, type ViewRecord } from "@/lib/client/cycleRecords";
 const ym = (d: string) => d.replace("-", ".");
 const yy = (d: string) => `'${d.slice(2, 4)}`;
 
-/** 홈 화면 사이클 영역: 사이클 타임라인 + 시계판 + 되감기 슬라이더 + 안내 패널 */
+/** 홈 화면(미국) 사이클 영역 */
 export function CycleExplorer({ data }: { data: CachedRateClockResult }) {
   const { data: hist } = useRateClockCycles();
+  const { data: assetStats } = useAssetStats();
+  return (
+    <CycleBrowser
+      records={buildViewRecords(data, hist?.cycles ?? [])}
+      assetStats={assetStats ?? undefined}
+      timelineNote="사이클은 NBER 경기침체가 끝난 달부터 다음 침체가 끝난 달까지예요. 막대 끝의 어두운 부분이 침체 기간이에요."
+      pastNote="지난 사이클의 높이는 그 사이클 안의 최고·최저 금리를 기준으로 봤어요 (금리 수준이 시대마다 달라서). 현재 사이클은 최근 3개 사이클 기준 레벨 스코어예요."
+      rateCaption="정책금리"
+    />
+  );
+}
 
-  const records = buildViewRecords(data, hist?.cycles ?? []);
+interface BrowserProps {
+  records: ViewRecord[];
+  assetStats?: AssetStats;
+  timelineNote: string;
+  pastNote: string;
+  /** 시계판 가운데 숫자 설명 (예: 정책금리, 기준금리) */
+  rateCaption: string;
+}
+
+/** 사이클 타임라인 + 시계판 + 되감기 슬라이더 + 안내 패널 (미국·한국 공용) */
+export function CycleBrowser({ records, assetStats, timelineNote, pastNote, rateCaption }: BrowserProps) {
 
   const [selectedId, setSelectedId] = useState("current");
   const selected = records.find((r) => r.id === selectedId) ?? records[records.length - 1];
@@ -46,14 +68,24 @@ export function CycleExplorer({ data }: { data: CachedRateClockResult }) {
         })}
       </div>
       <p className="muted small" style={{ marginTop: -6 }}>
-        사이클은 NBER 경기침체가 끝난 달부터 다음 침체가 끝난 달까지예요. 막대 끝의 어두운 부분이 침체 기간이에요.
+        {timelineNote}
       </p>
-      <CycleViewer key={selected.id} record={selected} />
+      <CycleViewer key={selected.id} record={selected} assetStats={assetStats} pastNote={pastNote} rateCaption={rateCaption} />
     </div>
   );
 }
 
-function CycleViewer({ record }: { record: ViewRecord }) {
+function CycleViewer({
+  record,
+  assetStats,
+  pastNote,
+  rateCaption,
+}: {
+  record: ViewRecord;
+  assetStats?: AssetStats;
+  pastNote: string;
+  rateCaption: string;
+}) {
   const last = record.points.length - 1;
   const [cursor, setCursor] = useState(last);
   const [playing, setPlaying] = useState(false);
@@ -93,7 +125,7 @@ function CycleViewer({ record }: { record: ViewRecord }) {
           points={shown}
           signals={signals}
           value={value}
-          valueCaption={isNow ? "현재 정책금리" : "그 달 정책금리"}
+          valueCaption={isNow ? `현재 ${rateCaption}` : `그 달 ${rateCaption}`}
           cursorLabel={isNow ? `지금 ${ym(at.date)}` : ym(at?.date ?? "")}
           laps={atEnd ? record.laps : undefined}
         />
@@ -142,12 +174,10 @@ function CycleViewer({ record }: { record: ViewRecord }) {
           </div>
         </div>
         {!live && (
-          <p className="muted small">
-            지난 사이클의 높이는 그 사이클 안의 최고·최저 금리를 기준으로 봤어요 (금리 수준이 시대마다 달라서). 현재 사이클은 최근 3개 사이클 기준 레벨 스코어예요.
-          </p>
+          <p className="muted small">{pastNote}</p>
         )}
       </div>
-      <CycleGuide path={shown} signals={signals} live={isNow} />
+      <CycleGuide path={shown} signals={signals} live={isNow} assetStats={assetStats} />
     </div>
   );
 }

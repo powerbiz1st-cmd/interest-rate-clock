@@ -4,6 +4,7 @@ import { useRateClock } from "@/lib/client/useRateClock";
 import { DirectionIndicator } from "@/components/DirectionIndicator";
 import { Ring } from "@/components/widgets";
 import { Icon } from "@/components/icons";
+import { AssetStatsTable, IndicatorPanels } from "@/components/IndicatorPanels";
 
 export default function DetailPage() {
   const { data, error, loading } = useRateClock();
@@ -93,6 +94,9 @@ export default function DetailPage() {
               <p>{data.cautionFlag}</p>
             </section>
           )}
+
+          <IndicatorPanels />
+          <AssetStatsTable />
 
           <details className="panel span-12">
             <summary>이 지표는 어떻게 계산되나요?</summary>

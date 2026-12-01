@@ -33,3 +33,15 @@ export async function getCachedCycles(): Promise<CycleRecord[] | null> {
 export async function setCachedCycles(data: CycleRecord[]): Promise<void> {
   await getRedisClient().set(CYCLES_KEY, JSON.stringify(data));
 }
+
+/** 한국 금리시계 · 자산 성과 · 보조 지표 · RSS 같은 추가 결과 */
+export type ExtraKind = "korea" | "assets" | "indicators" | "feed";
+
+export async function getCachedExtra<T>(kind: ExtraKind): Promise<T | null> {
+  const raw = await getRedisClient().get(`rate-clock:${kind}`);
+  return raw ? (JSON.parse(raw) as T) : null;
+}
+
+export async function setCachedExtra(kind: ExtraKind, data: unknown): Promise<void> {
+  await getRedisClient().set(`rate-clock:${kind}`, JSON.stringify(data));
+}

@@ -2,7 +2,7 @@ import type { CompletedCycle, IncompleteCycle } from "./types";
 import type { Direction, SpeedLabel } from "./direction";
 import type { CpiTrend } from "./cpi";
 import type { TrajectoryPoint } from "./trajectory";
-import type { LastPolicyMove } from "./policyMoves";
+import type { LastPolicyMove, PolicyMove } from "./policyMoves";
 
 /**
  * SPEC.md 1.2절 면책 문구 원문(전체 버전). 6절 데이터 모델 예시의 축약 문구 대신
@@ -48,4 +48,6 @@ export interface CachedRateClockResult extends RateClockResult {
   trajectory: TrajectoryPoint[];
   /** asOf 기준 연준의 마지막 결정 (금리시계 한 방향 순환 위치 계산용). 이전 캐시에는 없을 수 있음. */
   policyMove?: LastPolicyMove;
+  /** 2015년 이후 최근 연준 결정 (최대 12개, 오래된 순) */
+  recentMoves?: PolicyMove[];
 }

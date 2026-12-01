@@ -11,5 +11,11 @@ export function dataUrl(apiPath: string): string {
   const range = new URLSearchParams(query).get("range");
   if (path === "/api/rate-clock/history") return `${BASE}/data/history-${range ?? "cycle"}.json`;
   if (path === "/api/rate-clock/cycles") return `${BASE}/data/cycles.json`;
+  if (path === "/api/rate-clock/korea") return `${BASE}/data/korea.json`;
+  if (path === "/api/rate-clock/assets") return `${BASE}/data/assets.json`;
+  if (path === "/api/rate-clock/indicators") return `${BASE}/data/indicators.json`;
   return `${BASE}/data/rate-clock.json`;
 }
+
+/** RSS 피드 주소 (정적 배포는 feed.xml 파일, 개발 서버는 API) */
+export const FEED_URL = STATIC_DATA ? `${BASE}/feed.xml` : "/api/feed";

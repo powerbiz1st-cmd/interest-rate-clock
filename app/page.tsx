@@ -7,6 +7,8 @@ import { CycleExplorer } from "@/components/cycle/CycleExplorer";
 import { DirectionIndicator } from "@/components/DirectionIndicator";
 import { GlowWave, Ring } from "@/components/widgets";
 import { Icon } from "@/components/icons";
+import { PolicyCalendar } from "@/components/PolicyCalendar";
+import { KoreaSummary } from "@/components/KoreaSummary";
 
 const TREND_LABEL = { up: "상승 중", down: "하락 중", flat: "보합" } as const;
 
@@ -72,21 +74,11 @@ export default function HomePage() {
           <GlowWave values={trend} className="wave" />
         </section>
 
-        <section className="panel span-4">
-          <div className="panel-h">
-            <h2>레벨 스코어</h2>
-            <span className="muted small">최근 3개 사이클 기준</span>
-          </div>
-          <div className="split">
-            <Ring value={data.levelScore}>
-              <b className="num">{data.levelScore}</b>
-              <span className="muted small">/ 100</span>
-            </Ring>
-            <p className="muted small" style={{ maxWidth: 170 }}>
-              0은 사이클 최저 금리, 100은 사이클 최고 금리 수준이에요.
-            </p>
-          </div>
-        </section>
+        <PolicyCalendar
+          bank="fomc"
+          className="span-4"
+          decisions={(data.recentMoves ?? []).map((m) => ({ date: m.date, delta: m.delta }))}
+        />
 
         <section className="panel span-12">
           <div className="panel-h">
@@ -104,7 +96,23 @@ export default function HomePage() {
           </p>
         </section>
 
-        <section className="panel span-6">
+        <section className="panel span-4">
+          <div className="panel-h">
+            <h2>레벨 스코어</h2>
+            <span className="muted small">최근 3개 사이클 기준</span>
+          </div>
+          <div className="split">
+            <Ring value={data.levelScore}>
+              <b className="num">{data.levelScore}</b>
+              <span className="muted small">/ 100</span>
+            </Ring>
+            <p className="muted small" style={{ maxWidth: 170 }}>
+              0은 사이클 최저 금리, 100은 사이클 최고 금리 수준이에요.
+            </p>
+          </div>
+        </section>
+
+        <section className="panel span-4">
           <div className="panel-h">
             <h2>6개월 변화</h2>
             <DirectionIndicator direction={data.direction.direction} />
@@ -117,7 +125,7 @@ export default function HomePage() {
           <p className="muted small">월평균 {data.direction.delta6m.toFixed(3)}%p · {data.direction.speedLabel}</p>
         </section>
 
-        <section className="panel span-6">
+        <section className="panel span-4">
           <div className="panel-h">
             <h2>근원 CPI (YoY)</h2>
             <span className={`pill ${data.cpi.trend === "up" ? "heat" : data.cpi.trend === "down" ? "ok" : ""}`}>
@@ -130,6 +138,8 @@ export default function HomePage() {
           </div>
           <p className="muted small">전년 같은 달 대비 근원 소비자물가 상승률</p>
         </section>
+
+        <KoreaSummary us={data} />
 
         {data.cautionFlag && (
           <section className="panel notice span-12">

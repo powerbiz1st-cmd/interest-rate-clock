@@ -4,7 +4,22 @@ import type { UsrecPoint } from "@/lib/rate-clock/types";
 
 const FRED_BASE_URL = "https://api.stlouisfed.org/fred/series/observations";
 
-export type FredSeriesId = "DFF" | "DFEDTAR" | "DFEDTARU" | "DFEDTARL" | "USREC" | "CPILFESL";
+export type FredSeriesId =
+  | "DFF"
+  | "DFEDTAR"
+  | "DFEDTARU"
+  | "DFEDTARL"
+  | "USREC"
+  | "CPILFESL"
+  // 자산 성과 검증용
+  | "TB3MS"
+  | "DGS10"
+  | "CSUSHPINSA"
+  | "NASDAQCOM"
+  // 보조 지표
+  | "T10Y2Y"
+  | "UNRATE"
+  | "M2SL";
 
 /**
  * SPEC.md 3.2절: FRED observations 엔드포인트를 호출해 파싱된 시계열을 반환한다.

@@ -19,9 +19,16 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const description = "미국 연준과 한국은행 금리가 경기 사이클의 어디쯤 있는지, 코스톨라니 달걀이론으로 보여주는 금리시계";
+
 export const metadata: Metadata = {
+  // 공유 미리보기 이미지 주소를 절대 주소로 만들기 위한 기준 (정적 배포는 GitHub Pages 도메인)
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000"),
   title: "금리시계",
-  description: "코스톨라니 달걀이론 기반 미국 연준 정책금리 시각화",
+  description,
+  openGraph: { title: "금리시계", description, type: "website", locale: "ko_KR", siteName: "금리시계" },
+  twitter: { card: "summary_large_image", title: "금리시계", description },
+  alternates: { types: { "application/rss+xml": `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/feed.xml` } },
 };
 
 // 첫 화면이 그려지기 전에 저장된 테마를 적용해 깜빡임을 막는다.

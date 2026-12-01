@@ -64,18 +64,33 @@ export const angleOf = (side: CycleSide, progress: number) =>
 
 const ym = (d: string) => d.slice(0, 7);
 
-export function buildCyclePath(inputs: CyclePathInput[]): CyclePath {
+export interface CyclePathOptions {
+  /**
+   * 사이클 첫 달을 금리 저점(D)으로 고정하고, 그 다음 첫 인상은 레벨과 상관없이 정상 순환으로 본다.
+   * 한국처럼 "인상 직전 마지막 인하"로 사이클을 나눌 때 쓴다 (정의상 시작점이 저점).
+   */
+  startAtTrough?: boolean;
+}
+
+export function buildCyclePath(inputs: CyclePathInput[], opts: CyclePathOptions = {}): CyclePath {
   const points: CyclePathPoint[] = [];
   const signals: CycleSignal[] = [];
   let side: CycleSide | null = null;
   let progress = 0;
   let seenMoveDate: string | null = null;
   let counterMoves = 0;
+  let atTrough = false; // startAtTrough로 D에서 출발해 아직 첫 인상이 나오지 않음
 
   for (const p of inputs) {
     if (side === null) {
-      side = p.lastMove ? sideOf(p.lastMove) : p.delta6m < 0 ? "falling" : "rising";
-      progress = progressOf(side, p.levelScore);
+      if (opts.startAtTrough) {
+        side = "falling";
+        progress = 1; // D
+        atTrough = true;
+      } else {
+        side = p.lastMove ? sideOf(p.lastMove) : p.delta6m < 0 ? "falling" : "rising";
+        progress = progressOf(side, p.levelScore);
+      }
       seenMoveDate = p.lastMoveDate;
     } else if (p.lastMoveDate && p.lastMoveDate !== seenMoveDate && p.lastMove) {
       // 새 정책 결정
@@ -85,7 +100,8 @@ export function buildCyclePath(inputs: CyclePathInput[]): CyclePath {
         counterMoves = 0;
       } else {
         counterMoves += 1;
-        const normal = side === "falling" ? p.levelScore <= SWITCH_LOW : p.levelScore >= SWITCH_HIGH;
+        const normal = (atTrough && p.lastMove === "hike") || (side === "falling" ? p.levelScore <= SWITCH_LOW : p.levelScore >= SWITCH_HIGH);
+        atTrough = false;
         const label = p.lastMove === "hike" ? "인하 국면 중 금리 인상" : "인상 국면 중 금리 인하";
         if (normal) {
           side = moveSide;
