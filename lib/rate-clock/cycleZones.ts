@@ -21,6 +21,7 @@ export interface CycleZone {
   to: string; // 끝 지점 문자
   start: number; // 시작 각도 (포함)
   name: string;
+  short: string; // 시계판 위에 쓰는 짧은 이름
   half: "호황기" | "불황기";
   color: string;
   desc: string;
@@ -35,6 +36,7 @@ export const CYCLE_ZONES: CycleZone[] = [
     to: "A",
     start: 30,
     name: "과열 · 금리 고점 접근",
+    short: "과열",
     half: "호황기",
     color: "#f5c542",
     desc: "경기 과열과 인플레이션 우려로 금리 인상이 막바지에 이르는 구간이에요. 기업 실적과 소비가 정점 부근이에요.",
@@ -46,6 +48,7 @@ export const CYCLE_ZONES: CycleZone[] = [
     to: "B",
     start: 90,
     name: "금리 고점권 · 인하 전환",
+    short: "고점권",
     half: "불황기",
     color: "#f5a524",
     desc: "긴축이 정점에 이르러 금리가 높게 유지되다가 인하로 돌아서는 구간이에요.",
@@ -57,6 +60,7 @@ export const CYCLE_ZONES: CycleZone[] = [
     to: "C",
     start: 150,
     name: "경기 둔화 · 금리 인하기",
+    short: "둔화",
     half: "불황기",
     color: "#ff8a3d",
     desc: "투자 심리가 식고 경기가 둔화되면서 금리를 내리는 구간이에요.",
@@ -68,6 +72,7 @@ export const CYCLE_ZONES: CycleZone[] = [
     to: "D",
     start: 210,
     name: "불황 · 금리 저점 접근",
+    short: "불황",
     half: "불황기",
     color: "#ff6b6b",
     desc: "불경기로 실적과 소비가 위축되고, 금리 인하가 막바지에 이르는 구간이에요.",
@@ -79,6 +84,7 @@ export const CYCLE_ZONES: CycleZone[] = [
     to: "E",
     start: 270,
     name: "금리 저점권 · 경기 회복",
+    short: "회복",
     half: "호황기",
     color: "#4f8dff",
     desc: "낮은 금리와 풍부한 유동성으로 경기가 바닥을 지나 회복되기 시작하는 구간이에요.",
@@ -90,6 +96,7 @@ export const CYCLE_ZONES: CycleZone[] = [
     to: "F",
     start: 330,
     name: "호황 · 금리 인상기",
+    short: "호황",
     half: "호황기",
     color: "#3ddc97",
     desc: "경기가 살아나며 금리를 올리기 시작하는 구간이에요. 기업 실적과 소비가 늘어나요.",
