@@ -1,6 +1,7 @@
 import type { CompletedCycle, IncompleteCycle } from "./types";
 import type { Direction, SpeedLabel } from "./direction";
 import type { CpiTrend } from "./cpi";
+import type { TrajectoryPoint } from "./trajectory";
 
 /**
  * SPEC.md 1.2절 면책 문구 원문(전체 버전). 6절 데이터 모델 예시의 축약 문구 대신
@@ -42,4 +43,6 @@ export interface DataFreshness {
 
 export interface CachedRateClockResult extends RateClockResult {
   dataFreshness: DataFreshness;
+  /** SPEC.md 5.1절 달걀 궤적 그래픽용 과거 (levelScore, direction) 시계열. */
+  trajectory: TrajectoryPoint[];
 }

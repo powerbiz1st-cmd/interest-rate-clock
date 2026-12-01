@@ -6,6 +6,7 @@ import type { CachedRateClockResult } from "./model";
 import { computeRateClockResult } from "./compute";
 import { extractPeakTroughPairs } from "./cycles";
 import { buildHistoryResponse, type HistoryRange } from "./history";
+import { buildTrajectory } from "./trajectory";
 
 const HISTORY_RANGES: HistoryRange[] = ["cycle", "10y", "all"];
 
@@ -46,13 +47,16 @@ export async function refreshRateClock(): Promise<RefreshResult> {
       asOfDate,
     });
 
+    const { completedCycles, incompleteCycle } = extractPeakTroughPairs(usrecPoints);
+    const trajectory = buildTrajectory(dff, completedCycles, incompleteCycle, asOfDate);
+
     const cached: CachedRateClockResult = {
       ...result,
       dataFreshness: { lastRefreshedAt: new Date().toISOString(), isStale: false },
+      trajectory,
     };
     await setCachedRateClock(cached);
 
-    const { completedCycles, incompleteCycle } = extractPeakTroughPairs(usrecPoints);
     for (const range of HISTORY_RANGES) {
       const history = buildHistoryResponse(range, {
         dff,
