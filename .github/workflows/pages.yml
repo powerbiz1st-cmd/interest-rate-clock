@@ -1,0 +1,63 @@
+# 매일 아침 FRED·한국은행 자료로 다시 계산해 GitHub Pages(gh-pages 브랜치)에 배포한다.
+# 필요한 저장소 Secrets: FRED_API_KEY (필수), ECOS_API_KEY (선택 — 없으면 저장소의 한국은행 표 사용)
+name: 금리시계 Pages 배포
+
+on:
+  schedule:
+    - cron: "0 22 * * *" # 매일 22:00 UTC = 한국 시간 07:00
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      BASE_PATH: /${{ github.event.repository.name }}
+      SITE_ORIGIN: https://${{ github.repository_owner }}.github.io
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: 단위 테스트
+        run: npm test
+
+      - name: 데이터 스냅샷 (FRED · 한국은행)
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          SITE_URL: ${{ env.SITE_ORIGIN }}${{ env.BASE_PATH }}
+        run: npx tsx scripts/snapshot.ts public
+
+      - name: 정적 사이트 빌드 (API 라우트 제외)
+        env:
+          STATIC_EXPORT: "1"
+          NEXT_PUBLIC_STATIC_DATA: "1"
+          NEXT_PUBLIC_BASE_PATH: ${{ env.BASE_PATH }}
+          NEXT_PUBLIC_SITE_ORIGIN: ${{ env.SITE_ORIGIN }}
+        run: |
+          rm -rf app/api
+          npx next build
+          touch out/.nojekyll
+
+      - name: gh-pages 브랜치로 배포
+        run: |
+          cd out
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "deploy: 금리시계 자동 갱신 ($(date -u +%Y-%m-%d))"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

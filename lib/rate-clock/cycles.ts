@@ -1,4 +1,4 @@
-import type { CompletedCycle, CycleBoundaries, UsrecPoint } from "./types";
+import type { CompletedCycle, CycleBoundaries, IncompleteCycle, UsrecPoint } from "./types";
 
 /**
  * NBER USREC(월별 0/1) 시계열에서 경기 사이클의 peak/trough 경계를 산출한다.
@@ -27,9 +27,7 @@ export function extractPeakTroughPairs(series: UsrecPoint[]): CycleBoundaries {
   }
 
   const lastCompleted = completedCycles[completedCycles.length - 1] ?? null;
-  const incompleteCycle = lastCompleted
-    ? { peak: lastCompleted.trough, trough: null as const }
-    : null;
+  const incompleteCycle: IncompleteCycle | null = lastCompleted ? { peak: lastCompleted.trough, trough: null } : null;
 
   return { completedCycles, incompleteCycle };
 }

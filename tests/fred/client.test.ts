@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchDFF, fetchUSREC } from "@/lib/fred/client";
 
 // 실제 FRED 키가 없는 상태에서도 클라이언트 로직(URL 구성, 키 누락 처리, 응답 파싱)을
