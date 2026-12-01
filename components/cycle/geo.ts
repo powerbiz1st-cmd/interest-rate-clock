@@ -1,4 +1,5 @@
-import type { CyclePathPoint } from "@/lib/rate-clock/cyclePath";
+/** 각 점은 날짜와 시계판 각도만 있으면 된다 */
+type AnglePoint = { date: string; angle: number };
 
 /** 시안 공통 기하 도구. 각도는 0°=12시, 시계 방향. */
 export const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -47,7 +48,7 @@ export interface LapInfo {
 }
 
 /** 경로에서 "이번 사이클이 시작점부터 지금까지 얼마나 돌았는지"를 뽑는다. */
-export function lapInfo(path: CyclePathPoint[]): LapInfo {
+export function lapInfo(path: AnglePoint[]): LapInfo {
   if (path.length === 0) return { now: 270, start: 270, sweep: 0, startDate: "", years: [] };
   let total = 0;
   const cum: number[] = [0];

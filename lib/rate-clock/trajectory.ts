@@ -9,6 +9,8 @@ export interface TrajectoryPoint {
   levelScore: number;
   direction: Direction;
   delta6m: number;
+  /** 그 달 1일 실효금리 (사이클 재생 슬라이더 표시용) */
+  rate?: number;
   /** 그 달 1일 기준 연준의 마지막 결정 방향 (cyclePath.ts에서 인상기/인하기 판단에 사용) */
   lastMove?: PolicyMoveKind | null;
   lastMoveDate?: string | null;
@@ -42,6 +44,7 @@ export function buildTrajectory(
       levelScore: Math.round(level.levelScore),
       direction: direction.direction,
       delta6m: direction.delta6m,
+      rate: dff.valueAt(date),
       ...lastPolicyMoveAt(policyMoves, date),
     };
   });

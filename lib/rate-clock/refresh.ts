@@ -1,13 +1,14 @@
-import { fetchCPILFESL, fetchDFEDTARL, fetchDFEDTARU, fetchDFF, fetchUSREC } from "@/lib/fred/client";
+import { fetchCPILFESL, fetchDFEDTAR, fetchDFEDTARL, fetchDFEDTARU, fetchDFF, fetchUSREC } from "@/lib/fred/client";
 import { fetchWithRetry } from "@/lib/fred/retry";
 import { RateSeries } from "@/lib/fred/series";
-import { getCachedRateClock, setCachedHistory, setCachedRateClock } from "@/lib/redis/cache";
+import { getCachedRateClock, setCachedCycles, setCachedHistory, setCachedRateClock } from "@/lib/redis/cache";
 import type { CachedRateClockResult } from "./model";
 import { computeRateClockResult } from "./compute";
 import { extractPeakTroughPairs } from "./cycles";
 import { buildHistoryResponse, type HistoryRange } from "./history";
 import { buildTrajectory } from "./trajectory";
-import { extractPolicyMoves, lastPolicyMoveAt } from "./policyMoves";
+import { extractPolicyMoves, filterPolicyMoves, joinPolicyTargets, lastPolicyMoveAt } from "./policyMoves";
+import { buildCycleHistory } from "./cycleHistory";
 
 const HISTORY_RANGES: HistoryRange[] = ["cycle", "10y", "all"];
 
@@ -24,12 +25,13 @@ export interface RefreshResult {
  */
 export async function refreshRateClock(): Promise<RefreshResult> {
   try {
-    const [dffPoints, dfedtarlPoints, dfedtaruPoints, usrecPoints, cpiPoints] = await Promise.all([
+    const [dffPoints, dfedtarlPoints, dfedtaruPoints, usrecPoints, cpiPoints, dfedtarPoints] = await Promise.all([
       fetchWithRetry(() => fetchDFF()),
       fetchWithRetry(() => fetchDFEDTARL()),
       fetchWithRetry(() => fetchDFEDTARU()),
       fetchWithRetry(() => fetchUSREC()),
       fetchWithRetry(() => fetchCPILFESL()),
+      fetchWithRetry(() => fetchDFEDTAR()),
     ]);
 
     const dff = new RateSeries(dffPoints);
@@ -49,7 +51,8 @@ export async function refreshRateClock(): Promise<RefreshResult> {
     });
 
     const { completedCycles, incompleteCycle } = extractPeakTroughPairs(usrecPoints);
-    const policyMoves = extractPolicyMoves(dfedtaru);
+    // 1982~2008 단일 목표금리 + 2008-12 이후 목표 레인지 상단을 이어 정책 결정(인상/인하)을 추출
+    const policyMoves = filterPolicyMoves(extractPolicyMoves(new RateSeries(joinPolicyTargets(dfedtarPoints, dfedtaruPoints))));
     const trajectory = buildTrajectory(dff, completedCycles, incompleteCycle, asOfDate, policyMoves);
 
     const cached: CachedRateClockResult = {
@@ -59,6 +62,7 @@ export async function refreshRateClock(): Promise<RefreshResult> {
       policyMove: lastPolicyMoveAt(policyMoves, asOfDate),
     };
     await setCachedRateClock(cached);
+    await setCachedCycles(buildCycleHistory({ dff, completedCycles, policyMoves, asOfDate }));
 
     for (const range of HISTORY_RANGES) {
       const history = buildHistoryResponse(range, {

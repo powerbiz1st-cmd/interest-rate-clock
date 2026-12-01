@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CachedRateClockResult } from "@/lib/rate-clock/model";
 import type { HistoryRange, HistoryResponse } from "@/lib/rate-clock/history";
+import type { CycleRecord } from "@/lib/rate-clock/cycleHistory";
 
 interface FetchState<T> {
   data: T | null;
@@ -46,4 +47,9 @@ export function useRateClock(): FetchState<CachedRateClockResult> {
 
 export function useRateClockHistory(range: HistoryRange): FetchState<HistoryResponse> {
   return useJsonFetch<HistoryResponse>(`/api/rate-clock/history?range=${range}`);
+}
+
+/** 1982년 이후 끝난 경기 사이클 기록 */
+export function useRateClockCycles(): FetchState<{ cycles: CycleRecord[] }> {
+  return useJsonFetch<{ cycles: CycleRecord[] }>("/api/rate-clock/cycles");
 }

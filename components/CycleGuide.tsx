@@ -5,12 +5,14 @@ interface Props {
   /** 사이클 시작부터 지금까지 시계판 위치 (마지막 = 지금) */
   path: CyclePathPoint[];
   signals: CycleSignal[];
+  /** 마지막 점이 실제 "지금"이면 true, 과거 사이클·되감기 중이면 false */
+  live?: boolean;
 }
 
 const ym = (d: string) => d.replace("-", ".");
 
 /** 사이클 위치 안내: 지금 가까운 구간, 지나온 구간들, 역행 신호, A~F 전체 구간 설명 */
-export function CycleGuide({ path, signals }: Props) {
+export function CycleGuide({ path, signals, live = true }: Props) {
   const now = path[path.length - 1];
   const zone = zoneForAngle(now?.angle ?? 270);
   const next = nextZone(zone);
@@ -21,7 +23,7 @@ export function CycleGuide({ path, signals }: Props) {
     <div className="guide">
       <div className="zone-now" style={{ ["--z" as string]: zone.color }}>
         <div className="split" style={{ gap: 8 }}>
-          <span className="muted small">지금 위치에 가까운 구간</span>
+          <span className="muted small">{live ? "지금 위치에 가까운 구간" : `${ym(now?.date ?? "")} 위치에 가까운 구간`}</span>
           <span className={`pill ${zone.half === "호황기" ? "heat" : "acc"}`}>
             {now?.side === "falling" ? "금리 인하기" : "금리 인상기"} · {zone.half}
           </span>
@@ -37,7 +39,7 @@ export function CycleGuide({ path, signals }: Props) {
         <p className="muted small">
           시계 방향으로 이어지는 다음 구간: <b style={{ color: next.color }}>{next.from}→{next.to}</b> {next.name}
         </p>
-        {holding && (
+        {holding && live && (
           <p className="muted small">
             최근에는 금리가 순환 방향으로 더 나아가지 않아 위치를 그대로 두고 있어요.
           </p>
@@ -77,7 +79,7 @@ export function CycleGuide({ path, signals }: Props) {
                   </b>{" "}
                   {s.zone.name}
                 </span>
-                {isNow ? <span className="pill acc">지금</span> : <span />}
+                {isNow ? <span className="pill acc">{live ? "지금" : "여기"}</span> : <span />}
               </li>
             );
           })}

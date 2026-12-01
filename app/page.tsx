@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useRateClock } from "@/lib/client/useRateClock";
-import { RateClockFace } from "@/components/RateClockFace";
-import { CycleGuide } from "@/components/CycleGuide";
-import { cyclePathFromResult } from "@/lib/rate-clock/cyclePath";
+import { CycleExplorer } from "@/components/cycle/CycleExplorer";
 import { DirectionIndicator } from "@/components/DirectionIndicator";
 import { GlowWave, Ring } from "@/components/widgets";
 import { Icon } from "@/components/icons";
@@ -24,12 +22,6 @@ export default function HomePage() {
     minute: "2-digit",
   });
   const trend = data.trajectory.map((p) => p.levelScore);
-  const cycle = cyclePathFromResult(data.trajectory, {
-    asOf: data.asOf,
-    levelScore: data.levelScore,
-    delta6m: data.direction.delta6m,
-    ...data.policyMove,
-  });
 
   return (
     <>
@@ -99,22 +91,11 @@ export default function HomePage() {
               판정 근거 보기 →
             </Link>
           </div>
-          <div className="cycle">
-            <div style={{ display: "grid", gap: 10 }}>
-              <RateClockFace
-                path={cycle.points}
-                signals={cycle.signals}
-                policyRate={data.policyRate.current}
-                levelScore={data.levelScore}
-              />
-              <p className="muted small" style={{ textAlign: "center" }}>
-                3시 A = 금리 고점, 9시 D = 금리 저점 · 고점과 저점 사이 높이는 최근 경기 사이클 대비 금리 수준
-                <br />
-                안쪽 나선이 과거, 바깥 테두리가 지금이에요. 위쪽 반원은 금리 인상기, 아래쪽은 인하기이고 순환은 시계 방향(A→B→…→F→A)으로만 나아가요.
-              </p>
-            </div>
-            <CycleGuide path={cycle.points} signals={cycle.signals} />
-          </div>
+          <CycleExplorer data={data} />
+          <p className="muted small">
+            3시 A = 금리 고점, 9시 D = 금리 저점. 위쪽 반원은 금리 인상기, 아래쪽은 인하기이고 순환은 시계 방향(A→B→…→F→A)으로만 나아가요. 링은 사이클 시작부터
+            지나온 만큼 차오르고, 가운데 화살표와 빔이 지금 위치를 가리켜요.
+          </p>
         </section>
 
         <section className="panel span-6">
