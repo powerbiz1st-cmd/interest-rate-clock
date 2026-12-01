@@ -35,3 +35,19 @@ describe("buildJourney", () => {
     expect(j[2]).toMatchObject({ from: "2020-10", to: "2020-10" });
   });
 });
+
+describe("ASSET_GUIDE", () => {
+  it("covers all four assets in every zone and matches the egg's point actions", async () => {
+    const { ASSET_GUIDE, CYCLE_ZONES } = await import("@/lib/rate-clock/cycleZones");
+    for (const z of CYCLE_ZONES) {
+      const g = ASSET_GUIDE[z.key];
+      expect(Object.keys(g.assets).sort()).toEqual(["bond", "deposit", "realEstate", "stock"]);
+      expect(g.flowFrom).not.toBe(g.flowTo);
+    }
+    // F: 주식 → 예금, B: 예금 → 채권, C: 채권 → 부동산, E: 부동산 → 주식
+    expect([ASSET_GUIDE.FA.flowFrom, ASSET_GUIDE.FA.flowTo]).toEqual(["stock", "deposit"]);
+    expect([ASSET_GUIDE.AB.flowFrom, ASSET_GUIDE.AB.flowTo]).toEqual(["deposit", "bond"]);
+    expect([ASSET_GUIDE.CD.flowFrom, ASSET_GUIDE.CD.flowTo]).toEqual(["bond", "realEstate"]);
+    expect([ASSET_GUIDE.DE.flowFrom, ASSET_GUIDE.DE.flowTo]).toEqual(["realEstate", "stock"]);
+  });
+});

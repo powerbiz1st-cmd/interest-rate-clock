@@ -313,3 +313,70 @@ html[data-theme="light"] :is(.zone-letters, .journey .j-name b, .zone-item b) { 
 .cyc-stats b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 560px) { .cyc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cyc-item { min-width: 40px; font-size: 11px; } }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+/* ---- 자산 가이드 (코스톨라니) ---- */
+.flow {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; margin-bottom: 8px;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.flow-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.flow-chip { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+.flow-chip.out { background: var(--bad-soft); color: var(--bad); }
+.flow-chip.in { background: var(--ok-soft); color: var(--ok); box-shadow: 0 0 14px color-mix(in srgb, var(--ok) 30%, transparent); }
+.flow-arrow { position: relative; width: 46px; height: 10px; flex: none; }
+.flow-arrow i {
+  position: absolute; left: 0; right: 6px; top: 4px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--bad), var(--ok)); background-size: 200% 100%; animation: flow 1.6s linear infinite;
+}
+.flow-arrow::after { content: ""; position: absolute; right: 0; top: 0; border: 5px solid transparent; border-left: 7px solid var(--ok); border-right: 0; }
+@keyframes flow { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .flow-arrow i { animation: none; } }
+.assets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.asset { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; gap: 4px 8px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+.asset-name { font-weight: 700; font-size: 13.5px; }
+.asset-note { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.stance { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.stance.in { background: var(--ok-soft); color: var(--ok); }
+.stance.hold { background: var(--accent-soft); color: var(--accent); }
+.stance.ready { background: var(--warn-soft); color: var(--warn); }
+.stance.out { background: var(--bad-soft); color: var(--bad); }
+.stance.wait { background: var(--surface-3); color: var(--muted); }
+.asset.in { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.asset.out { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+
+/* ---- 사이클 시계판 색 (다크: 어두운 레이더 판 / 라이트: 밝은 유리 계기판) ---- */
+:root {
+  --dial-plate-0: #0c1424;
+  --dial-plate-1: #02050b;
+  --dial-ink: #e9edf7;
+  --dial-ink-muted: #8b94a9;
+  --dial-on: #ffffff;
+  --dial-halo: rgba(0, 0, 0, 0.45);
+  --dial-rim: #4f8dff;
+  --dial-grid: rgba(159, 180, 216, 0.1);
+  --dial-base: rgba(255, 255, 255, 0.045);
+  --dial-beam: #cfe2ff;
+  --dial-beam-a: 0.42;
+  --dial-line-glow: #7fe7ff;
+  --dial-line: #e6fbff;
+  --dial-hub: #050a14;
+  --dial-arrow: #ffffff;
+}
+html[data-theme="light"] {
+  --dial-plate-0: #ffffff;
+  --dial-plate-1: #e4eaf5;
+  --dial-ink: #141a2b;
+  --dial-ink-muted: #5d667c;
+  --dial-on: #0b1020;
+  --dial-halo: rgba(255, 255, 255, 0.85);
+  --dial-rim: #2563eb;
+  --dial-grid: rgba(15, 23, 42, 0.09);
+  --dial-base: rgba(15, 23, 42, 0.06);
+  --dial-beam: #2563eb;
+  --dial-beam-a: 0.3;
+  --dial-line-glow: #60a5fa;
+  --dial-line: #1d4ed8;
+  --dial-hub: #ffffff;
+  --dial-arrow: #141a2b;
+}
+html[data-theme="light"] .dial-svg { filter: drop-shadow(0 14px 30px rgba(15, 23, 42, 0.12)); }

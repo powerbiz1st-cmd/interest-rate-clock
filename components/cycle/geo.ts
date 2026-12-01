@@ -43,13 +43,16 @@ export interface LapInfo {
   /** 시작부터 지금까지 시계 방향 진행량 (최대 360) */
   sweep: number;
   startDate: string;
+  /** 사이클 첫 달의 각도와, 그때부터 시계 방향으로 돈 누적 각도 (한 바퀴를 넘어도 계속 커짐) */
+  origin: number;
+  total: number;
   /** 매년 1월 위치 (진행 호 위 눈금용) */
   years: { angle: number; year: string }[];
 }
 
 /** 경로에서 "이번 사이클이 시작점부터 지금까지 얼마나 돌았는지"를 뽑는다. */
 export function lapInfo(path: AnglePoint[]): LapInfo {
-  if (path.length === 0) return { now: 270, start: 270, sweep: 0, startDate: "", years: [] };
+  if (path.length === 0) return { now: 270, start: 270, sweep: 0, startDate: "", years: [], origin: 270, total: 0 };
   let total = 0;
   const cum: number[] = [0];
   for (let i = 1; i < path.length; i++) {
@@ -66,5 +69,5 @@ export function lapInfo(path: AnglePoint[]): LapInfo {
       years.push({ angle: p.angle, year: p.date.slice(0, 4) });
     }
   });
-  return { now, start, sweep, startDate: path[0].date, years };
+  return { now, start, sweep, startDate: path[0].date, years, origin: path[0].angle, total };
 }

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { CYCLE_POINTS, CYCLE_ZONES, zoneForAngle } from "@/lib/rate-clock/cycleZones";
 import type { CycleSignal } from "@/lib/rate-clock/cyclePath";
 import { arc, band, lapInfo, polar, wedge } from "./geo";
@@ -10,10 +11,46 @@ const DISC = 188; // 어두운 계기판 원판
 const RO = 212; // 바깥 안내 링 (화살표·반원 이름)
 const HUB = 40;
 
-// 계기판 안쪽은 라이트/다크 테마와 상관없이 항상 어두운 판이라 고정색을 쓴다.
-const INK = "#e9edf7";
-const INK_MUTED = "#8b94a9";
-const PLATE = "#02050b";
+// 계기판 색은 globals.css의 --dial-* 변수 (다크: 어두운 레이더 판 / 라이트: 밝은 유리 판)
+const INK = "var(--dial-ink)";
+const INK_MUTED = "var(--dial-ink-muted)";
+const PLATE = "var(--dial-plate-1)";
+
+/** 진행량(sweep)이 바뀌면 바로 뛰지 않고 부드럽게 따라가게 한다 (재생 중에는 다음 값을 계속 쫓아감). */
+function useTween(target: number, duration = 380, introDuration = 1400) {
+  // 처음 그려질 때(페이지 진입·사이클 선택)는 0에서부터 한 바퀴 감기듯 돌아 들어온다.
+  const [value, setValue] = useState(0);
+  const valueRef = useRef(0);
+  const introRef = useRef(true);
+
+  useEffect(() => {
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const from = valueRef.current;
+    const dur = introRef.current ? introDuration : duration;
+    introRef.current = false;
+    if (reduce || Math.abs(target - from) < 0.01) {
+      const id = requestAnimationFrame(() => {
+        valueRef.current = target;
+        setValue(target);
+      });
+      return () => cancelAnimationFrame(id);
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const eased = 1 - (1 - k) ** 3; // easeOutCubic
+      const v = from + (target - from) * eased;
+      valueRef.current = v;
+      setValue(v);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration, introDuration]);
+
+  return value;
+}
 
 export interface DialPoint {
   date: string; // YYYY-MM
@@ -40,7 +77,13 @@ interface Props {
  * - 바깥 링의 순환 화살표와 인상기/인하기 이름 (B)
  */
 export function CycleDial({ points, signals, value, valueCaption, cursorLabel, laps }: Props) {
-  const lap = lapInfo(points);
+  const target = lapInfo(points);
+  // 링 채움·화살표·빔·지금 선은 누적 회전각을 부드럽게 보간한 값으로 그린다.
+  // 지금 각도 = 첫 달 각도 + 누적 회전, 링은 지금에서 거꾸로 최대 한 바퀴만 채운다.
+  const total = useTween(target.total);
+  const sweep = Math.min(total, 360);
+  const now = (((target.origin + total) % 360) + 360) % 360;
+  const lap = { ...target, sweep, now, start: (now - sweep + 360) % 360 };
   const zone = zoneForAngle(lap.now);
   const lineIn = polar(C, C, lap.now, R0 - 4);
   const lineOut = polar(C, C, lap.now, R1 + 10);
@@ -87,13 +130,13 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
         <path id="dlTop" d={topPath} />
         <path id="dlBottom" d={bottomPath} />
         <radialGradient id="dlPlate" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#0c1424" />
-          <stop offset="100%" stopColor={PLATE} />
+          <stop offset="0%" style={{ stopColor: "var(--dial-plate-0)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--dial-plate-1)" }} />
         </radialGradient>
         <radialGradient id="dlBeam" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#cfe2ff" stopOpacity={0.42} />
-          <stop offset="70%" stopColor="#9cc3ff" stopOpacity={0.12} />
-          <stop offset="100%" stopColor="#9cc3ff" stopOpacity={0} />
+          <stop offset="0%" style={{ stopColor: "var(--dial-beam)", stopOpacity: "var(--dial-beam-a)" }} />
+          <stop offset="70%" style={{ stopColor: "var(--dial-beam)", stopOpacity: 0.12 }} />
+          <stop offset="100%" style={{ stopColor: "var(--dial-beam)", stopOpacity: 0 }} />
         </radialGradient>
         <filter id="dlGlow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="5" />
@@ -126,14 +169,14 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
 
       {/* 어두운 레이더 원판 */}
       <circle cx={C} cy={C} r={DISC} fill="url(#dlPlate)" />
-      <circle cx={C} cy={C} r={DISC} fill="none" stroke="#4f8dff" strokeOpacity={0.5} strokeWidth={1.4} />
+      <circle cx={C} cy={C} r={DISC} fill="none" stroke="var(--dial-rim)" strokeOpacity={0.5} strokeWidth={1.4} />
       {[70, 95].map((r) => (
-        <circle key={r} cx={C} cy={C} r={r} fill="none" stroke="#9fb4d8" strokeOpacity={0.09} />
+        <circle key={r} cx={C} cy={C} r={r} fill="none" stroke="var(--dial-grid)" />
       ))}
 
       {/* 진행 링: 바탕 + 지나온 만큼 차오름 */}
       {CYCLE_ZONES.map((z) => (
-        <path key={z.key} d={band(C, C, R0, R1, z.start, 60)} fill="#ffffff" fillOpacity={0.045} />
+        <path key={z.key} d={band(C, C, R0, R1, z.start, 60)} fill="var(--dial-base)" />
       ))}
       {slices.map((s, i) => (
         <path key={i} d={band(C, C, R0, R1, s.a, s.s)} fill={s.color} fillOpacity={s.o} />
@@ -154,7 +197,7 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
         return (
           <g key={p.letter}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={PLATE} strokeWidth={3.5} />
-            <line x1={a.x} y1={a.y} x2={polar(C, C, p.angle, R0).x} y2={polar(C, C, p.angle, R0).y} stroke="#9fb4d8" strokeOpacity={0.12} />
+            <line x1={a.x} y1={a.y} x2={polar(C, C, p.angle, R0).x} y2={polar(C, C, p.angle, R0).y} stroke="var(--dial-grid)" />
             <text x={l.x} y={l.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={INK}>
               {p.letter}
             </text>
@@ -167,7 +210,7 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
         const p = polar(C, C, z.start + 30, (R0 + R1) / 2);
         const on = z.key === zone.key;
         return (
-          <text key={z.key} x={p.x} y={p.y + 4.5} textAnchor="middle" fontSize={on ? 14 : 12} fontWeight={on ? 700 : 500} fill={on ? "#fff" : INK_MUTED} stroke="rgba(0,0,0,0.45)" strokeWidth={on ? 3 : 2} style={{ paintOrder: "stroke" }}>
+          <text key={z.key} x={p.x} y={p.y + 4.5} textAnchor="middle" fontSize={on ? 14 : 12} fontWeight={on ? 700 : 500} fill={on ? "var(--dial-on)" : INK_MUTED} stroke="var(--dial-halo)" strokeWidth={on ? 3 : 2} style={{ paintOrder: "stroke" }}>
             {z.short}
           </text>
         );
@@ -192,14 +235,14 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
       ))}
 
       {/* 지금 지점: 링을 가로지르는 밝은 선 (B) */}
-      <line x1={lineIn.x} y1={lineIn.y} x2={lineOut.x} y2={lineOut.y} stroke="#7fe7ff" strokeWidth={7} opacity={0.55} filter="url(#dlGlow)" />
-      <line x1={lineIn.x} y1={lineIn.y} x2={lineOut.x} y2={lineOut.y} stroke="#e6fbff" strokeWidth={2.2} />
+      <line x1={lineIn.x} y1={lineIn.y} x2={lineOut.x} y2={lineOut.y} stroke="var(--dial-line-glow)" strokeWidth={7} opacity={0.55} filter="url(#dlGlow)" />
+      <line x1={lineIn.x} y1={lineIn.y} x2={lineOut.x} y2={lineOut.y} stroke="var(--dial-line)" strokeWidth={2.2} />
 
       {/* 가운데 나침반 */}
-      <circle cx={C} cy={C} r={HUB} fill="#050a14" stroke="#4f8dff" strokeOpacity={0.6} />
-      <circle cx={C} cy={C} r={HUB - 8} fill="none" stroke="#4f8dff" strokeOpacity={0.3} strokeDasharray="2 3" />
+      <circle cx={C} cy={C} r={HUB} fill="var(--dial-hub)" stroke="var(--dial-rim)" strokeOpacity={0.6} />
+      <circle cx={C} cy={C} r={HUB - 8} fill="none" stroke="var(--dial-rim)" strokeOpacity={0.3} strokeDasharray="2 3" />
       <g transform={`translate(${C} ${C}) rotate(${lap.now})`}>
-        <path d="M 0 -27 L 14 12 L 0 4 L -14 12 Z" fill="#fff" />
+        <path d="M 0 -27 L 14 12 L 0 4 L -14 12 Z" fill="var(--dial-arrow)" />
       </g>
 
       {/* 값 (빔 반대편) */}

@@ -130,7 +130,7 @@ function CycleViewer({ record }: { record: ViewRecord }) {
         }
         return c + 1;
       });
-    }, 90);
+    }, 130);
     return () => clearInterval(t);
   }, [playing, last]);
 

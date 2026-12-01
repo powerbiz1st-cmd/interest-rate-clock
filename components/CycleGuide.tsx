@@ -1,4 +1,13 @@
-import { CYCLE_ZONES, buildJourney, nextZone, zoneForAngle } from "@/lib/rate-clock/cycleZones";
+import {
+  ASSETS,
+  ASSET_GUIDE,
+  CYCLE_ZONES,
+  STANCE_LABEL,
+  buildJourney,
+  nextZone,
+  zoneForAngle,
+  type AssetKey,
+} from "@/lib/rate-clock/cycleZones";
 import type { CyclePathPoint, CycleSignal } from "@/lib/rate-clock/cyclePath";
 
 interface Props {
@@ -10,6 +19,7 @@ interface Props {
 }
 
 const ym = (d: string) => d.replace("-", ".");
+const assetLabel = (k: AssetKey) => ASSETS.find((a) => a.key === k)?.label ?? k;
 
 /** 사이클 위치 안내: 지금 가까운 구간, 지나온 구간들, 역행 신호, A~F 전체 구간 설명 */
 export function CycleGuide({ path, signals, live = true }: Props) {
@@ -18,6 +28,8 @@ export function CycleGuide({ path, signals, live = true }: Props) {
   const next = nextZone(zone);
   const journey = buildJourney(path);
   const holding = now?.held;
+  const guide = ASSET_GUIDE[zone.key];
+  const nextGuide = ASSET_GUIDE[next.key];
 
   return (
     <div className="guide">
@@ -35,7 +47,6 @@ export function CycleGuide({ path, signals, live = true }: Props) {
           <b>{zone.name}</b>
         </div>
         <p>{zone.desc}</p>
-        <p className="muted small">달걀이론 참고 · {zone.theory}</p>
         <p className="muted small">
           시계 방향으로 이어지는 다음 구간: <b style={{ color: next.color }}>{next.from}→{next.to}</b> {next.name}
         </p>
@@ -44,6 +55,40 @@ export function CycleGuide({ path, signals, live = true }: Props) {
             최근에는 금리가 순환 방향으로 더 나아가지 않아 위치를 그대로 두고 있어요.
           </p>
         )}
+      </div>
+
+      <div>
+        <h3 className="guide-h">자산 가이드 (코스톨라니 달걀)</h3>
+        <div className="flow" style={{ ["--z" as string]: zone.color }}>
+          <div className="flow-row">
+            <span className="flow-chip out">{assetLabel(guide.flowFrom)}</span>
+            <span className="flow-arrow" aria-label="에서">
+              <i />
+            </span>
+            <span className="flow-chip in">{assetLabel(guide.flowTo)}</span>
+            <span className="muted small">자금 이동</span>
+          </div>
+          <p className="small">{guide.flowNote}</p>
+        </div>
+        <ul className="assets">
+          {ASSETS.map((a) => {
+            const g = guide.assets[a.key];
+            return (
+              <li key={a.key} className={`asset ${g.stance}`}>
+                <span className="asset-name">{a.label}</span>
+                <span className={`stance ${g.stance}`}>{STANCE_LABEL[g.stance]}</span>
+                <span className="asset-note">{g.note}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted small" style={{ marginTop: 8 }}>
+          이론상 순서: 예금 → 채권 → 부동산 → 주식 → 예금. 다음 구간({next.from}→{next.to})에서는{" "}
+          <b>
+            {assetLabel(nextGuide.flowFrom)} → {assetLabel(nextGuide.flowTo)}
+          </b>
+          {nextGuide.flowFrom === guide.flowFrom && nextGuide.flowTo === guide.flowTo ? " 흐름이 이어져요." : " 흐름이 시작돼요."}
+        </p>
       </div>
 
       {signals.length > 0 && (
