@@ -2,81 +2,20 @@
 
 import { useEffect, useState } from "react";
 import type { CachedRateClockResult } from "@/lib/rate-clock/model";
-import type { CycleRecord } from "@/lib/rate-clock/cycleHistory";
-import type { CyclePathPoint, CycleSignal } from "@/lib/rate-clock/cyclePath";
-import { cyclePathFromResult } from "@/lib/rate-clock/cyclePath";
 import { zoneForAngle } from "@/lib/rate-clock/cycleZones";
 import { useRateClockCycles } from "@/lib/client/useRateClock";
 import { CycleDial } from "./CycleDial";
 import { CycleGuide } from "@/components/CycleGuide";
-
-type ViewPoint = CyclePathPoint & { rate?: number; levelScore?: number };
-
-interface ViewRecord {
-  id: string;
-  start: string;
-  end: string | null;
-  months: number;
-  laps: number;
-  peakRate?: number;
-  lowRate?: number;
-  points: ViewPoint[];
-  signals: CycleSignal[];
-  /** 사이클 끝 무렵 침체 기간 (타임라인 음영) */
-  recessionMonths: number;
-}
+import { buildViewRecords, type ViewRecord } from "@/lib/client/cycleRecords";
 
 const ym = (d: string) => d.replace("-", ".");
 const yy = (d: string) => `'${d.slice(2, 4)}`;
-
-function sweepLaps(points: { angle: number }[]) {
-  let s = 0;
-  for (let i = 1; i < points.length; i++) s += (points[i].angle - points[i - 1].angle + 360) % 360;
-  return Math.round((s / 360) * 100) / 100;
-}
-
-function monthsBetween(a: string, b: string) {
-  const [ay, am] = a.split("-").map(Number);
-  const [by, bm] = b.split("-").map(Number);
-  return (by - ay) * 12 + (bm - am) + 1;
-}
 
 /** 홈 화면 사이클 영역: 사이클 타임라인 + 시계판 + 되감기 슬라이더 + 안내 패널 */
 export function CycleExplorer({ data }: { data: CachedRateClockResult }) {
   const { data: hist } = useRateClockCycles();
 
-  const records: ViewRecord[] = (() => {
-    const recessions = data.cycleContext.completedCycles;
-    const past: ViewRecord[] = (hist?.cycles ?? []).map((c: CycleRecord) => {
-      const rec = recessions.find((r) => r.trough === c.end);
-      return { ...c, recessionMonths: rec ? monthsBetween(rec.peak, rec.trough) : 0 };
-    });
-
-    const path = cyclePathFromResult(data.trajectory, {
-      asOf: data.asOf,
-      levelScore: data.levelScore,
-      delta6m: data.direction.delta6m,
-      ...data.policyMove,
-    });
-    const traj = data.trajectory;
-    const current: ViewRecord = {
-      id: "current",
-      start: traj[0]?.date ?? data.asOf.slice(0, 7),
-      end: null,
-      months: path.points.length,
-      laps: sweepLaps(path.points),
-      peakRate: Math.max(...traj.map((t) => t.rate ?? 0), data.policyRate.current),
-      lowRate: Math.min(...traj.map((t) => t.rate ?? Infinity), data.policyRate.current),
-      points: path.points.map((p, i) => ({
-        ...p,
-        rate: i < traj.length ? traj[i].rate : data.policyRate.current,
-        levelScore: i < traj.length ? traj[i].levelScore : data.levelScore,
-      })),
-      signals: path.signals,
-      recessionMonths: 0,
-    };
-    return [...past, current];
-  })();
+  const records = buildViewRecords(data, hist?.cycles ?? []);
 
   const [selectedId, setSelectedId] = useState("current");
   const selected = records.find((r) => r.id === selectedId) ?? records[records.length - 1];

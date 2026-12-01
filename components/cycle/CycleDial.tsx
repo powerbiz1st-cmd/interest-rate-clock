@@ -16,40 +16,65 @@ const INK = "var(--dial-ink)";
 const INK_MUTED = "var(--dial-ink-muted)";
 const PLATE = "var(--dial-plate-1)";
 
-/** 진행량(sweep)이 바뀌면 바로 뛰지 않고 부드럽게 따라가게 한다 (재생 중에는 다음 값을 계속 쫓아감). */
-function useTween(target: number, duration = 380, introDuration = 1400) {
-  // 처음 그려질 때(페이지 진입·사이클 선택)는 0에서부터 한 바퀴 감기듯 돌아 들어온다.
+const INTRO_DELAY = 650; // 화면이 자리 잡은 뒤 "이제 돈다"를 알아챌 수 있게 잠깐 멈췄다가 시작
+const INTRO_MIN = 2200; // 처음 감기는 애니메이션 길이 (돈 각도에 따라 2.2~3.4초)
+const INTRO_MAX = 3400;
+
+/**
+ * 누적 회전각이 바뀌면 바로 뛰지 않고 부드럽게 따라가게 한다 (재생 중에는 다음 값을 계속 쫓아감).
+ * 처음 그려질 때(페이지 진입·사이클 선택)는 잠깐 쉬었다가 사이클 시작점에서 지금까지 천천히 감겨 들어온다.
+ * settled는 처음 애니메이션이 끝났는지 — "지금" 라벨은 도착한 뒤에 나타난다.
+ */
+function useTween(target: number, duration = 380) {
   const [value, setValue] = useState(0);
+  const [settled, setSettled] = useState(false);
   const valueRef = useRef(0);
   const introRef = useRef(true);
 
   useEffect(() => {
     const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const from = valueRef.current;
-    const dur = introRef.current ? introDuration : duration;
-    introRef.current = false;
-    if (reduce || Math.abs(target - from) < 0.01) {
-      const id = requestAnimationFrame(() => {
-        valueRef.current = target;
-        setValue(target);
-      });
-      return () => cancelAnimationFrame(id);
-    }
+    const intro = introRef.current && from === 0;
     let raf = 0;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / dur);
-      const eased = 1 - (1 - k) ** 3; // easeOutCubic
-      const v = from + (target - from) * eased;
-      valueRef.current = v;
-      setValue(v);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration, introDuration]);
+    let timer = 0;
 
-  return value;
+    if (reduce || Math.abs(target - from) < 0.01) {
+      raf = requestAnimationFrame(() => {
+        valueRef.current = target;
+        introRef.current = false;
+        setValue(target);
+        setSettled(true);
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+
+    const dur = intro ? Math.min(INTRO_MAX, INTRO_MIN + Math.abs(target - from) * 2) : duration;
+    const run = () => {
+      const t0 = performance.now();
+      const tick = (t: number) => {
+        const k = Math.min(1, (t - t0) / dur);
+        // 처음: 천천히 출발해 천천히 도착(easeInOutCubic) / 그 뒤: 바로 따라붙음(easeOutCubic)
+        const eased = intro ? (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2) : 1 - (1 - k) ** 3;
+        const v = from + (target - from) * eased;
+        valueRef.current = v;
+        setValue(v);
+        if (k < 1) raf = requestAnimationFrame(tick);
+        else if (intro) {
+          introRef.current = false;
+          setSettled(true);
+        }
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    if (intro) timer = window.setTimeout(run, INTRO_DELAY);
+    else run();
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [target, duration]);
+
+  return { value, settled };
 }
 
 export interface DialPoint {
@@ -80,7 +105,7 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
   const target = lapInfo(points);
   // 링 채움·화살표·빔·지금 선은 누적 회전각을 부드럽게 보간한 값으로 그린다.
   // 지금 각도 = 첫 달 각도 + 누적 회전, 링은 지금에서 거꾸로 최대 한 바퀴만 채운다.
-  const total = useTween(target.total);
+  const { value: total, settled } = useTween(target.total);
   const sweep = Math.min(total, 360);
   const now = (((target.origin + total) % 360) + 360) % 360;
   const lap = { ...target, sweep, now, start: (now - sweep + 360) % 360 };
@@ -261,6 +286,7 @@ export function CycleDial({ points, signals, value, valueCaption, cursorLabel, l
         fontSize={12.5}
         fontWeight={700}
         fill="var(--fg)"
+        style={{ opacity: settled ? 1 : 0, transition: "opacity 0.6s ease" }}
       >
         {cursorLabel}
       </text>

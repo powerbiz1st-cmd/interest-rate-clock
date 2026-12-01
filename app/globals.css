@@ -380,3 +380,8 @@ html[data-theme="light"] {
   --dial-arrow: #141a2b;
 }
 html[data-theme="light"] .dial-svg { filter: drop-shadow(0 14px 30px rgba(15, 23, 42, 0.12)); }
+
+/* ---- 차트 구간 표시 ---- */
+.zone-swatch { width: 18px; height: 8px; border-radius: 3px; display: inline-block; background: linear-gradient(90deg, #4f8dff, #3ddc97, #f5c542, #f5a524, #ff8a3d, #ff6b6b); opacity: 0.85; }
+.chip.zone-on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.pick-empty { text-align: center; padding: 22px; }

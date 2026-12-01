@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRateClock } from "@/lib/client/useRateClock";
+import { STATIC_DATA } from "@/lib/client/dataSource";
 import { CycleExplorer } from "@/components/cycle/CycleExplorer";
 import { DirectionIndicator } from "@/components/DirectionIndicator";
 import { GlowWave, Ring } from "@/components/widgets";
@@ -30,7 +31,12 @@ export default function HomePage() {
           <h1>금리시계</h1>
           <p>미국 연준 정책금리가 경기 사이클의 어디쯤, 어느 방향으로 가고 있는지 한눈에</p>
         </div>
-        {data.dataFreshness.isStale ? (
+        {STATIC_DATA ? (
+          // 정적 배포(GitHub Pages)는 빌드 시점 스냅샷이라 "최신"이라고 하지 않고 기준일을 밝힌다
+          <span className="pill acc" title="이 페이지는 아래 기준일의 FRED 데이터로 만든 스냅샷이에요">
+            데이터 기준일 {data.asOf}
+          </span>
+        ) : data.dataFreshness.isStale ? (
           <span className="pill warn">데이터 갱신 지연 중</span>
         ) : (
           <span className="pill ok">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CachedRateClockResult } from "@/lib/rate-clock/model";
 import type { HistoryRange, HistoryResponse } from "@/lib/rate-clock/history";
 import type { CycleRecord } from "@/lib/rate-clock/cycleHistory";
+import { dataUrl } from "./dataSource";
 
 interface FetchState<T> {
   data: T | null;
@@ -18,7 +19,7 @@ function useJsonFetch<T>(url: string): FetchState<T> {
     let cancelled = false;
     setState({ data: null, error: null, loading: true });
 
-    fetch(url)
+    fetch(dataUrl(url))
       .then(async (res) => {
         const body = await res.json();
         if (cancelled) return;
