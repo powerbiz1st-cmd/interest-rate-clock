@@ -1,19 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildJourney, clockAngle, nextZone, zoneForAngle } from "@/lib/rate-clock/cycleZones";
-
-describe("clockAngle", () => {
-  it("maps the four axes onto 12/3/6/9 o'clock", () => {
-    expect(clockAngle(50, 0.3)).toBeCloseTo(0); // 상승 → 12시
-    expect(clockAngle(100, 0)).toBeCloseTo(90); // 높음 + 보합 → 3시 (A 금리 고점)
-    expect(clockAngle(50, -0.3)).toBeCloseTo(180); // 하락 → 6시
-    expect(clockAngle(0, 0)).toBeCloseTo(270); // 낮음 + 보합 → 9시 (D 금리 저점)
-  });
-
-  it("treats tiny 6-month changes as flat so zones do not flicker", () => {
-    expect(clockAngle(1, 0.003)).toBeCloseTo(270);
-    expect(clockAngle(1, -0.003)).toBeCloseTo(270);
-  });
-});
+import { buildJourney, nextZone, zoneForAngle } from "@/lib/rate-clock/cycleZones";
 
 describe("zoneForAngle", () => {
   it("finds the Kostolany zone for each sector, including the one spanning 12 o'clock", () => {
@@ -35,13 +21,13 @@ describe("zoneForAngle", () => {
 describe("buildJourney", () => {
   it("collapses consecutive months and absorbs one-month blips", () => {
     const pts = [
-      { date: "2020-04", levelScore: 0, delta6m: -0.3 }, // CD
-      { date: "2020-05", levelScore: 0, delta6m: -0.25 }, // CD
-      { date: "2020-06", levelScore: 1, delta6m: 0 }, // DE
-      { date: "2020-07", levelScore: 1, delta6m: 0 }, // DE
-      { date: "2020-08", levelScore: 95, delta6m: 0 }, // AB (1개월 잡음)
-      { date: "2020-09", levelScore: 1, delta6m: 0 }, // DE
-      { date: "2020-10", levelScore: 69, delta6m: 0.04 }, // FA (현재, 1개월이어도 유지)
+      { date: "2020-04", angle: 230 }, // CD
+      { date: "2020-05", angle: 240 }, // CD
+      { date: "2020-06", angle: 270 }, // DE
+      { date: "2020-07", angle: 275 }, // DE
+      { date: "2020-08", angle: 100 }, // AB (1개월 잡음)
+      { date: "2020-09", angle: 280 }, // DE
+      { date: "2020-10", angle: 40 }, // FA (현재, 1개월이어도 유지)
     ];
     const j = buildJourney(pts);
     expect(j.map((s) => s.zone.key)).toEqual(["CD", "DE", "FA"]);

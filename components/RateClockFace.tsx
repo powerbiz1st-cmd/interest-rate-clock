@@ -1,5 +1,5 @@
-import type { TrajectoryPoint } from "@/lib/rate-clock/trajectory";
-import { CYCLE_POINTS, CYCLE_ZONES, clockAngle, zoneForAngle } from "@/lib/rate-clock/cycleZones";
+import { CYCLE_POINTS, CYCLE_ZONES, zoneForAngle } from "@/lib/rate-clock/cycleZones";
+import type { CyclePathPoint, CycleSignal } from "@/lib/rate-clock/cyclePath";
 
 const W = 500;
 const H = 440;
@@ -11,9 +11,15 @@ const BAND_OUT = R + 22; // 구간 색 띠 바깥
 const SPIRAL_START = 82; // 가장 오래된 궤적이 놓이는 반지름 (중앙 수치와 겹치지 않게)
 
 interface Props {
-  trajectory: TrajectoryPoint[];
-  current: { levelScore: number; delta6m: number; policyRate: number };
+  /** 사이클 시작부터 지금까지 시계판 위치 (마지막 = 지금) */
+  path: CyclePathPoint[];
+  signals: CycleSignal[];
+  policyRate: number;
+  levelScore: number;
 }
+
+/** 시계 방향 진행량 (0~360). 순환은 한 방향이라 항상 앞으로 보간한다. */
+const fwd = (a: number, b: number) => (b - a + 360) % 360;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const pt = (deg: number, r: number) => ({ x: CX + r * Math.sin(rad(deg)), y: CY - r * Math.cos(rad(deg)) });
@@ -28,32 +34,27 @@ function arcBand(a0: number, a1: number, r0: number, r1: number) {
 }
 
 /**
- * 금리시계: 레벨 스코어(가로: 낮음↔높음)와 6개월 방향(세로: 하락↔상승)을 하나의 각도로 합쳐
- * 시계판 위에 놓는다 (12시=상승, 3시=높음, 6시=하락, 9시=낮음, 시계 방향 순환).
- * 이렇게 놓으면 코스톨라니 달걀의 A(금리 고점)~F가 시계판 둘레에 그대로 자리 잡는다.
+ * 금리시계: 코스톨라니 달걀을 시계 방향으로 90° 돌려 시계판에 놓는다 (A 금리 고점=3시, D 저점=9시).
+ * 위쪽 반원은 인상기, 아래쪽 반원은 인하기이고, 위치는 cyclePath.ts가 정책 국면 + 금리 수준으로
+ * 계산해 시계 방향으로만 나아간다 (동결은 제자리, 순환과 반대인 결정은 역행 신호로 표시).
  *
  * - 바깥 색 띠: A~F 구간 안내 (참고용, 현재 구간만 진하게)
  * - 안쪽 나선: 현재 사이클 시작부터 지금까지의 궤적. 안쪽이 과거, 바깥 테두리가 현재라서
  *   한 바퀴 넘게 돌아도 겹치지 않고 "어디서 와서 지금 어디인지"가 읽힌다.
  */
-export function RateClockFace({ trajectory, current }: Props) {
-  const currentAngle = clockAngle(current.levelScore, current.delta6m);
+export function RateClockFace({ path, signals, policyRate, levelScore }: Props) {
+  const currentAngle = path.length ? path[path.length - 1].angle : 270;
   const currentZone = zoneForAngle(currentAngle);
 
   // 궤적 + 현재 위치(마지막)를 나선 좌표로
-  const samples = [
-    ...(trajectory ?? []).map((p) => ({ date: p.date, angle: clockAngle(p.levelScore, p.delta6m) })),
-    { date: "지금", angle: currentAngle },
-  ];
+  const samples = path.length ? path : [{ date: "지금", angle: currentAngle, side: "rising" as const, progress: 0, held: false }];
   const n = samples.length;
   const radiusAt = (i: number) => SPIRAL_START + (R - SPIRAL_START) * (n > 1 ? i / (n - 1) : 1);
 
   // 이웃한 두 점 사이를 각도·반지름으로 보간해 매끄러운 나선 조각을 만든다.
   const pieces = samples.slice(0, -1).map((s, i) => {
     const e = samples[i + 1];
-    let d = e.angle - s.angle;
-    if (d > 180) d -= 360;
-    if (d < -180) d += 360;
+    const d = fwd(s.angle, e.angle);
     const steps = Math.max(2, Math.ceil(Math.abs(d) / 4));
     const r0 = radiusAt(i);
     const r1 = radiusAt(i + 1);
@@ -73,9 +74,7 @@ export function RateClockFace({ trajectory, current }: Props) {
     .map(({ s, i }) => {
       const e = samples[i + 1];
       const a = pt(s.angle, radiusAt(i));
-      let d = e.angle - s.angle;
-      if (d > 180) d -= 360;
-      if (d < -180) d += 360;
+      const d = fwd(s.angle, e.angle);
       const b = pt(s.angle + (d === 0 ? 0.01 : d), radiusAt(i + 1));
       const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
       return { x: a.x, y: a.y, deg, color: zoneForAngle(s.angle).color };
@@ -93,13 +92,27 @@ export function RateClockFace({ trajectory, current }: Props) {
 
   const start = samples.length > 1 ? { ...pt(samples[0].angle, radiusAt(0)), date: samples[0].date } : null;
   const now = pt(currentAngle, R);
+
+  // 역행 신호(순환과 반대인 연준 결정)는 그 결정 직후 달의 나선 위치에 표시
+  const signalMarks = signals
+    .map((sig) => {
+      const i = samples.findIndex((s) => s.date >= sig.date);
+      if (i < 0) return null;
+      // 제자리에 머문 구간에서는 현재 마커·"지금" 배지와 겹치므로 비켜 둔다
+      let p = pt(samples[i].angle, radiusAt(i) - 22);
+      if (Math.hypot(p.x - now.x, p.y - (now.y - 26)) < 34 || Math.hypot(p.x - now.x, p.y - now.y) < 24) {
+        p = pt(samples[i].angle - 16, radiusAt(i) - 6);
+      }
+      return { ...p, sig };
+    })
+    .filter((m): m is NonNullable<typeof m> => m !== null);
   const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`금리시계: 현재 정책금리 ${current.policyRate.toFixed(2)}%, 레벨 스코어 ${current.levelScore}점. 코스톨라니 달걀이론의 ${currentZone.from}→${currentZone.to} 구간(${currentZone.name})에 가까운 위치이며, 안쪽 나선은 ${start?.date ?? ""}부터 지금까지의 궤적`}
+      aria-label={`금리시계: 현재 정책금리 ${policyRate.toFixed(2)}%, 레벨 스코어 ${levelScore}점. 코스톨라니 달걀이론의 ${currentZone.from}→${currentZone.to} 구간(${currentZone.name})에 가까운 위치이며, 안쪽 나선은 ${start?.date ?? ""}부터 지금까지의 궤적`}
       style={{ width: "100%", maxWidth: 500, margin: "0 auto", display: "block", overflow: "visible" }}
     >
       <defs>
@@ -173,10 +186,10 @@ export function RateClockFace({ trajectory, current }: Props) {
 
       {/* 축 안내 */}
       <text x={CX} y={CY - BAND_OUT - 22} fontSize={11.5} textAnchor="middle" fill="var(--heat)" fontWeight={600}>
-        ↑ 금리 상승기 · 호황기
+        ↑ 금리 인상기 · 호황기
       </text>
       <text x={CX} y={CY + BAND_OUT + 32} fontSize={11.5} textAnchor="middle" fill="var(--accent)" fontWeight={600}>
-        ↓ 금리 하락기 · 불황기
+        ↓ 금리 인하기 · 불황기
       </text>
 
       {/* 지나온 궤적 (나선: 안쪽=과거 → 바깥=현재) */}
@@ -203,6 +216,16 @@ export function RateClockFace({ trajectory, current }: Props) {
         </g>
       )}
 
+      {signalMarks.map((m) => (
+        <g key={m.sig.date} transform={`translate(${m.x} ${m.y})`}>
+          <title>{`${m.sig.date.replace("-", ".")} ${m.sig.text}`}</title>
+          <circle r={8} fill="var(--surface-solid)" stroke="var(--warn)" strokeWidth={1.8} />
+          <text y={3.8} fontSize={10.5} fontWeight={800} textAnchor="middle" fill="var(--warn)">
+            !
+          </text>
+        </g>
+      ))}
+
       {/* 현재 위치 */}
       <circle cx={now.x} cy={now.y} r={17} fill={currentZone.color} opacity={0.6} filter="url(#markerGlow)" />
       <circle cx={now.x} cy={now.y} r={8.5} fill={currentZone.color} stroke="#fff" strokeWidth={2.5} />
@@ -215,7 +238,7 @@ export function RateClockFace({ trajectory, current }: Props) {
 
       {/* 중앙: 실제 정책금리 */}
       <text x={CX} y={CY + 2} fontSize={27} fontWeight={600} textAnchor="middle" fill="var(--fg)" style={{ fontFamily: "var(--font-num)", letterSpacing: "-0.03em" }}>
-        {current.policyRate.toFixed(2)}%
+        {policyRate.toFixed(2)}%
       </text>
       <text x={CX} y={CY + 20} fontSize={10.5} textAnchor="middle" fill="var(--muted)">
         현재 정책금리

@@ -6,24 +6,12 @@
  * 화면의 주 요소는 여전히 연속 좌표(시계판 위 위치·궤적)이며, 구간 안내는 사용자 요청으로
  * 추가했다 (PROGRESS.md 가정 및 결정 로그 참조).
  *
- * 시계 각도 규칙(0°=12시, 시계 방향): 12시=상승, 3시=높음, 6시=하락, 9시=낮음.
- * 달걀 그림(위=금리 고점 A, 아래=저점 D, 왼쪽=상승기, 오른쪽=하락기, 시계 방향 순환)을
- * 시계 방향으로 90° 돌린 것과 같아서, 달걀의 A~F가 시계판 위에 그대로 놓인다.
+ * 시계판 배치 (0°=12시, 시계 방향): 달걀 그림(위=금리 고점 A, 아래=저점 D, 왼쪽=인상기,
+ * 오른쪽=인하기, 시계 방향 순환)을 시계 방향으로 90° 돌린 모양이다.
  *   F=30°, A=90°(3시), B=150°, C=210°, D=270°(9시), E=330°
+ * 위쪽 반원(D→E→F→A)이 금리 인상기·호황기, 아래쪽 반원(A→B→C→D)이 인하기·불황기다.
+ * 실제 위치 계산은 cyclePath.ts (정책 국면 + 레벨 스코어, 한 방향 순환).
  */
-
-export const DELTA_CLAMP = 0.3; // %p/월. 이 범위를 넘는 값은 각도 계산에서 clamp (시각화 전용)
-/** 이보다 작은 6개월 월평균 변화는 '보합'으로 보고 각도를 수평(3시/9시)에 둔다 (0.003 같은 잡음으로 구간이 깜빡이지 않게). */
-export const FLAT_EPSILON = 0.01;
-
-/** 레벨 스코어(0~100)와 delta6m(%p/월)을 시계 각도(도, 0=12시, 시계 방향)로 바꾼다. */
-export function clockAngle(levelScore: number, delta6m: number): number {
-  const x = (levelScore - 50) / 50; // -1(낮음) ~ +1(높음)
-  const d = Math.abs(delta6m) < FLAT_EPSILON ? 0 : delta6m;
-  const y = Math.max(-1, Math.min(1, d / DELTA_CLAMP)); // -1(하락) ~ +1(상승)
-  const math = (Math.atan2(y, x) * 180) / Math.PI; // 0=오른쪽, 90=위
-  return (((90 - math) % 360) + 360) % 360;
-}
 
 export type ZoneKey = "EF" | "FA" | "AB" | "BC" | "CD" | "DE";
 
@@ -140,16 +128,13 @@ export interface JourneySegment {
 }
 
 /**
- * 월별 궤적을 "지나온 구간" 목록으로 압축한다 (같은 구간이 이어지는 달은 하나로 묶음).
+ * 월별 위치를 "지나온 구간" 목록으로 압축한다 (같은 구간이 이어지는 달은 하나로 묶음).
  * minMonths보다 짧게 스쳐 간 구간은 바로 앞 구간에 흡수해 잡음을 줄인다 (마지막 구간은 현재라서 유지).
  */
-export function buildJourney(
-  points: { date: string; levelScore: number; delta6m: number }[],
-  minMonths = 2,
-): JourneySegment[] {
+export function buildJourney(points: { date: string; angle: number }[], minMonths = 2): JourneySegment[] {
   const raw: JourneySegment[] = [];
   for (const p of points) {
-    const zone = zoneForAngle(clockAngle(p.levelScore, p.delta6m));
+    const zone = zoneForAngle(p.angle);
     const last = raw[raw.length - 1];
     if (last && last.zone.key === zone.key) {
       last.to = p.date;

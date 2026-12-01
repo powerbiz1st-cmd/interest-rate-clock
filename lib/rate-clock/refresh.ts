@@ -7,6 +7,7 @@ import { computeRateClockResult } from "./compute";
 import { extractPeakTroughPairs } from "./cycles";
 import { buildHistoryResponse, type HistoryRange } from "./history";
 import { buildTrajectory } from "./trajectory";
+import { extractPolicyMoves, lastPolicyMoveAt } from "./policyMoves";
 
 const HISTORY_RANGES: HistoryRange[] = ["cycle", "10y", "all"];
 
@@ -48,12 +49,14 @@ export async function refreshRateClock(): Promise<RefreshResult> {
     });
 
     const { completedCycles, incompleteCycle } = extractPeakTroughPairs(usrecPoints);
-    const trajectory = buildTrajectory(dff, completedCycles, incompleteCycle, asOfDate);
+    const policyMoves = extractPolicyMoves(dfedtaru);
+    const trajectory = buildTrajectory(dff, completedCycles, incompleteCycle, asOfDate, policyMoves);
 
     const cached: CachedRateClockResult = {
       ...result,
       dataFreshness: { lastRefreshedAt: new Date().toISOString(), isStale: false },
       trajectory,
+      policyMove: lastPolicyMoveAt(policyMoves, asOfDate),
     };
     await setCachedRateClock(cached);
 

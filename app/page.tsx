@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRateClock } from "@/lib/client/useRateClock";
 import { RateClockFace } from "@/components/RateClockFace";
 import { CycleGuide } from "@/components/CycleGuide";
+import { cyclePathFromResult } from "@/lib/rate-clock/cyclePath";
 import { DirectionIndicator } from "@/components/DirectionIndicator";
 import { GlowWave, Ring } from "@/components/widgets";
 import { Icon } from "@/components/icons";
@@ -23,6 +24,12 @@ export default function HomePage() {
     minute: "2-digit",
   });
   const trend = data.trajectory.map((p) => p.levelScore);
+  const cycle = cyclePathFromResult(data.trajectory, {
+    asOf: data.asOf,
+    levelScore: data.levelScore,
+    delta6m: data.direction.delta6m,
+    ...data.policyMove,
+  });
 
   return (
     <>
@@ -95,23 +102,18 @@ export default function HomePage() {
           <div className="cycle">
             <div style={{ display: "grid", gap: 10 }}>
               <RateClockFace
-                trajectory={data.trajectory}
-                current={{
-                  levelScore: data.levelScore,
-                  delta6m: data.direction.delta6m,
-                  policyRate: data.policyRate.current,
-                }}
+                path={cycle.points}
+                signals={cycle.signals}
+                policyRate={data.policyRate.current}
+                levelScore={data.levelScore}
               />
               <p className="muted small" style={{ textAlign: "center" }}>
-                가로: 최근 경기 사이클 대비 금리 수준(낮음↔높음) · 세로: 최근 6개월 변화(하락↔상승)
+                3시 A = 금리 고점, 9시 D = 금리 저점 · 고점과 저점 사이 높이는 최근 경기 사이클 대비 금리 수준
                 <br />
-                안쪽 나선이 과거, 바깥 테두리가 지금이에요. 경제 순환은 시계 방향(A→B→…→F→A)으로 돌아요.
+                안쪽 나선이 과거, 바깥 테두리가 지금이에요. 위쪽 반원은 금리 인상기, 아래쪽은 인하기이고 순환은 시계 방향(A→B→…→F→A)으로만 나아가요.
               </p>
             </div>
-            <CycleGuide
-              trajectory={data.trajectory}
-              current={{ levelScore: data.levelScore, delta6m: data.direction.delta6m }}
-            />
+            <CycleGuide path={cycle.points} signals={cycle.signals} />
           </div>
         </section>
 

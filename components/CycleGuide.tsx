@@ -1,30 +1,30 @@
-import type { TrajectoryPoint } from "@/lib/rate-clock/trajectory";
-import { CYCLE_ZONES, buildJourney, clockAngle, nextZone, zoneForAngle } from "@/lib/rate-clock/cycleZones";
+import { CYCLE_ZONES, buildJourney, nextZone, zoneForAngle } from "@/lib/rate-clock/cycleZones";
+import type { CyclePathPoint, CycleSignal } from "@/lib/rate-clock/cyclePath";
 
 interface Props {
-  trajectory: TrajectoryPoint[];
-  current: { levelScore: number; delta6m: number };
+  /** 사이클 시작부터 지금까지 시계판 위치 (마지막 = 지금) */
+  path: CyclePathPoint[];
+  signals: CycleSignal[];
 }
 
 const ym = (d: string) => d.replace("-", ".");
-const zoneIndex = (key: string) => CYCLE_ZONES.findIndex((z) => z.key === key);
 
-/** 사이클 위치 안내: 지금 가까운 구간, 지나온 구간들, A~F 전체 구간 설명 */
-export function CycleGuide({ trajectory, current }: Props) {
-  const zone = zoneForAngle(clockAngle(current.levelScore, current.delta6m));
+/** 사이클 위치 안내: 지금 가까운 구간, 지나온 구간들, 역행 신호, A~F 전체 구간 설명 */
+export function CycleGuide({ path, signals }: Props) {
+  const now = path[path.length - 1];
+  const zone = zoneForAngle(now?.angle ?? 270);
   const next = nextZone(zone);
-  const journey = buildJourney(trajectory ?? []);
-  // 궤적 마지막 달과 현재 구간이 다르면 현재를 마지막 구간으로 덧붙인다.
-  if (journey.length === 0 || journey[journey.length - 1].zone.key !== zone.key) {
-    journey.push({ zone, from: "지금", to: "지금", months: 0 });
-  }
+  const journey = buildJourney(path);
+  const holding = now?.held;
 
   return (
     <div className="guide">
       <div className="zone-now" style={{ ["--z" as string]: zone.color }}>
         <div className="split" style={{ gap: 8 }}>
           <span className="muted small">지금 위치에 가까운 구간</span>
-          <span className={`pill ${zone.half === "호황기" ? "heat" : "acc"}`}>{zone.half}</span>
+          <span className={`pill ${zone.half === "호황기" ? "heat" : "acc"}`}>
+            {now?.side === "falling" ? "금리 인하기" : "금리 인상기"} · {zone.half}
+          </span>
         </div>
         <div className="zone-title">
           <span className="zone-letters">
@@ -33,26 +33,43 @@ export function CycleGuide({ trajectory, current }: Props) {
           <b>{zone.name}</b>
         </div>
         <p>{zone.desc}</p>
-        <p className="muted small">
-          달걀이론 참고 · {zone.theory}
-        </p>
+        <p className="muted small">달걀이론 참고 · {zone.theory}</p>
         <p className="muted small">
           시계 방향으로 이어지는 다음 구간: <b style={{ color: next.color }}>{next.from}→{next.to}</b> {next.name}
         </p>
+        {holding && (
+          <p className="muted small">
+            최근에는 금리가 순환 방향으로 더 나아가지 않아 위치를 그대로 두고 있어요.
+          </p>
+        )}
       </div>
+
+      {signals.length > 0 && (
+        <div>
+          <h3 className="guide-h">역행 신호</h3>
+          <ul className="signals">
+            {signals.map((s) => (
+              <li key={s.date + s.kind}>
+                <span className="sig-mark">!</span>
+                <span className="num muted small">{ym(s.date)}</span>
+                <span>{s.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div>
         <h3 className="guide-h">지나온 길</h3>
         <ol className="journey">
           {journey.map((s, i) => {
-            const prev = journey[i - 1];
-            const back = prev && (zoneIndex(s.zone.key) - zoneIndex(prev.zone.key) + 6) % 6 === 5;
             const isNow = i === journey.length - 1;
             return (
               <li key={`${s.from}-${i}`} className={isNow ? "now" : undefined} style={{ ["--z" as string]: s.zone.color }}>
                 <span className="j-dot" />
                 <span className="j-date num">
-                  {s.from === "지금" ? "지금" : `${ym(s.from)}${s.to !== s.from ? ` – ${ym(s.to)}` : ""}`}
+                  {ym(s.from)}
+                  {s.to !== s.from ? ` – ${ym(s.to)}` : ""}
                 </span>
                 <span className="j-name">
                   <b>
@@ -60,7 +77,7 @@ export function CycleGuide({ trajectory, current }: Props) {
                   </b>{" "}
                   {s.zone.name}
                 </span>
-                {isNow ? <span className="pill acc">지금</span> : back ? <span className="pill warn" title="이전 구간으로 되돌아감">↺</span> : <span />}
+                {isNow ? <span className="pill acc">지금</span> : <span />}
               </li>
             );
           })}
@@ -83,7 +100,8 @@ export function CycleGuide({ trajectory, current }: Props) {
       </div>
 
       <p className="muted small">
-        구간은 코스톨라니 달걀이론의 일반적인 설명에 현재 위치를 비춰 본 참고 안내예요. 국면을 확정하는 판정이나 투자 권유가 아니에요.
+        위치는 연준의 마지막 결정 방향(인상기/인하기)과 금리 수준으로 정해 시계 방향으로만 나아가요. 동결 중에는 제자리에 있고, 순환과 반대인
+        결정은 위치를 되돌리지 않고 역행 신호로 보여줘요. 구간은 달걀이론에 비춰 본 참고 안내이며 국면 확정 판정이나 투자 권유가 아니에요.
       </p>
     </div>
   );

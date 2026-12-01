@@ -271,6 +271,9 @@ details.panel[open] summary::after { content: "−"; }
   .journey .j-name { grid-column: 2 / 4; grid-row: 2; }
 }
 html[data-theme="light"] :is(.zone-letters, .journey .j-name b, .zone-item b) { color: color-mix(in srgb, var(--z) 70%, var(--fg)); }
+.signals { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.signals li { display: grid; grid-template-columns: 18px auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 10px; border-radius: 10px; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); font-size: 12.5px; line-height: 1.5; }
+.sig-mark { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--warn); color: var(--warn); font-weight: 800; font-size: 11px; }
 .zone-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .zone-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; color: var(--muted); cursor: default; }
 .zone-item b { font-family: var(--font-num); color: var(--z); }

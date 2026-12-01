@@ -2,12 +2,16 @@ import type { RateSeries } from "@/lib/fred/series";
 import type { CompletedCycle, IncompleteCycle } from "./types";
 import { computeLevelScore } from "./levelScore";
 import { computeDirection, type Direction } from "./direction";
+import { lastPolicyMoveAt, type PolicyMove, type PolicyMoveKind } from "./policyMoves";
 
 export interface TrajectoryPoint {
   date: string; // "YYYY-MM"
   levelScore: number;
   direction: Direction;
   delta6m: number;
+  /** 그 달 1일 기준 연준의 마지막 결정 방향 (cyclePath.ts에서 인상기/인하기 판단에 사용) */
+  lastMove?: PolicyMoveKind | null;
+  lastMoveDate?: string | null;
 }
 
 /**
@@ -22,6 +26,7 @@ export function buildTrajectory(
   completedCycles: CompletedCycle[],
   incompleteCycle: IncompleteCycle | null,
   asOfDate: string,
+  policyMoves: PolicyMove[] = [],
 ): TrajectoryPoint[] {
   const startYearMonth = incompleteCycle?.peak ?? completedCycles[completedCycles.length - 1]?.peak;
   if (!startYearMonth) return [];
@@ -37,6 +42,7 @@ export function buildTrajectory(
       levelScore: Math.round(level.levelScore),
       direction: direction.direction,
       delta6m: direction.delta6m,
+      ...lastPolicyMoveAt(policyMoves, date),
     };
   });
 }
