@@ -7,13 +7,11 @@ import type { CachedRateClockResult } from "@/lib/rate-clock/model";
 import type { KoreaSnapshot } from "@/lib/korea/koreaClock";
 
 /**
- * 링크 공유 미리보기 이미지 (카카오톡·SNS). 정적 배포 빌드 때 public/data 스냅샷으로 한 번 그려 둔다.
+ * 링크 공유 미리보기 이미지 (/og.png) (카카오톡·SNS). 정적 배포 빌드 때 public/data 스냅샷으로 한 번 그려 둔다.
  * 스냅샷이 없으면(개발 서버) 서비스 소개만 그린다.
  */
 export const dynamic = "force-static";
-export const alt = "금리시계 — 연준·한국은행 금리가 경기 사이클의 어디쯤 있는지";
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+const size = { width: 1200, height: 630 };
 
 function readJson<T>(name: string): T | null {
   const p = join(process.cwd(), "public", "data", name);
@@ -33,7 +31,8 @@ async function loadFont(text: string): Promise<ArrayBuffer | null> {
   }
 }
 
-export default async function Image() {
+/** /og.png — 정적 export 때 확장자가 붙은 실제 PNG 파일로 만들어진다 (GitHub Pages가 이미지로 내려주도록) */
+export async function GET() {
   const us = readJson<CachedRateClockResult>("rate-clock.json");
   const kr = readJson<KoreaSnapshot>("korea.json");
 
@@ -46,10 +45,12 @@ export default async function Image() {
     usZone = { name: z.name, color: z.color, letters: `${z.from}→${z.to}` };
   }
   let krLine = "";
+  let krColor = "#ff8a3d";
   if (kr) {
     const c = kr.cycles[kr.cycles.length - 1];
     const z = zoneForAngle(c.points[c.points.length - 1].angle);
     krLine = `한국 ${kr.rate.toFixed(2)}% · ${z.from}→${z.to} ${z.short}`;
+    krColor = z.color;
   }
   const asOf = us ? `${us.asOf.replaceAll("-", ".")} 기준` : "";
 
@@ -79,7 +80,7 @@ export default async function Image() {
             <div style={{ display: "flex", fontSize: 46, color: usZone.color }}>
               {usZone.letters} {usZone.name}
             </div>
-            {krLine && <div style={{ fontSize: 36, color: "#ff8a3d" }}>{krLine}</div>}
+            {krLine && <div style={{ fontSize: 36, color: krColor }}>{krLine}</div>}
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, color: "#8b94a9" }}>
             <span>코스톨라니 달걀이론으로 보는 금리 사이클</span>

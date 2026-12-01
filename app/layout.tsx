@@ -23,12 +23,20 @@ const description = "미국 연준과 한국은행 금리가 경기 사이클의
 
 export const metadata: Metadata = {
   // 공유 미리보기 이미지 주소를 절대 주소로 만들기 위한 기준 (정적 배포는 GitHub Pages 도메인)
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000"),
+  // 정적 배포는 https://<owner>.github.io/<repo>/ 아래에 놓이므로 경로까지 포함한다
+  metadataBase: new URL(`${process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000"}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`),
   title: "금리시계",
   description,
-  openGraph: { title: "금리시계", description, type: "website", locale: "ko_KR", siteName: "금리시계" },
-  twitter: { card: "summary_large_image", title: "금리시계", description },
-  alternates: { types: { "application/rss+xml": `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/feed.xml` } },
+  openGraph: {
+    title: "금리시계",
+    description,
+    type: "website",
+    locale: "ko_KR",
+    siteName: "금리시계",
+    images: [{ url: "og.png", width: 1200, height: 630, alt: "금리시계 — 연준·한국은행 금리 사이클" }],
+  },
+  twitter: { card: "summary_large_image", title: "금리시계", description, images: ["og.png"] },
+  alternates: { types: { "application/rss+xml": "feed.xml" } },
 };
 
 // 첫 화면이 그려지기 전에 저장된 테마를 적용해 깜빡임을 막는다.

@@ -75,7 +75,7 @@ docker run --rm --network interestrateclock_default \
 
 ## 디렉토리 구조
 
-- `/app`: 페이지(홈·상세·한국·차트·설정)와 API 라우트, 공유 미리보기 이미지
+- `/app`: 페이지(홈·상세·한국·차트·설정)와 API 라우트, 공유 미리보기 이미지(`/og.png`)
 - `/components`, `/components/cycle`: 시계판·사이클 탐색·안내 패널·일정·지표
 - `/lib/rate-clock`: 사이클 경계, 레벨 스코어, 방향, 순환 위치, 구간·자산 가이드, 자산 성과, 지표, 일정, RSS
 - `/lib/korea`: 한국은행 기준금리 금리시계
