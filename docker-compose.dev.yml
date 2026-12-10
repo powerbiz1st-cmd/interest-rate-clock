@@ -17,6 +17,7 @@ services:
       - NODE_ENV=development
       - WATCHPACK_POLLING=true
       - REDIS_URL=redis://redis:6379
+      - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-60}
     env_file:
       - path: .env
         required: false

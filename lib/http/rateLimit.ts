@@ -3,7 +3,8 @@
  * 단일 서버(Docker Compose) 배포 전제이므로 프로세스 내 메모리 기반 고정 윈도우로 구현한다.
  */
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = 60;
+// 기본 60회(SPEC). E2E 테스트처럼 한 IP에서 몰아서 요청할 때만 RATE_LIMIT_PER_MINUTE로 올린다.
+const MAX_REQUESTS_PER_WINDOW = Number(process.env.RATE_LIMIT_PER_MINUTE) || 60;
 
 const buckets = new Map<string, { count: number; windowStart: number }>();
 
